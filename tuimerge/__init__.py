@@ -2871,7 +2871,11 @@ def main() -> None:
             # TODO: exit with return value from diff3 program
             exit()
 
-        if not args.external_merge:
+        if args.external_merge:
+            diff3 = do_diff3(
+                myfile.filename, oldfile.filename, yourfile.filename, labels)
+            merge = MergeParser(diff3).parse()
+        else:
             with (
                 open_typical(myfile.filename) as myf,
                 open_typical(oldfile.filename) as oldf,
@@ -2881,10 +2885,6 @@ def main() -> None:
                 mine = myf.readlines()
                 yours = yourf.readlines()
                 merge = [*internal_merge(old, mine, yours, labels)]
-        else:
-            diff3 = do_diff3(
-                myfile.filename, oldfile.filename, yourfile.filename, labels)
-            merge = MergeParser(diff3).parse()
     else:
         oldfile = myfile
 
