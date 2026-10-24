@@ -2930,9 +2930,6 @@ MergeGroupType = Union[
 ]
 
 
-SyncRegion = tuple[int, int, int, int, int, int]
-
-
 def internal_merge(base: list[str], a: list[str], b: list[str], labels: list[str]) -> Generator[list[str] | Decision]:
     def mkconflict(base: Sequence[str], a: Sequence[str], b: Sequence[str]) -> Conflict:
         return Conflict(base_label, list(base), a_label, list(a), b_label, list(b))
@@ -2944,7 +2941,7 @@ def internal_merge(base: list[str], a: list[str], b: list[str], labels: list[str
     merge3 = Merge3(base,a, b, sequence_matcher=SubprocessSequenceMatcher)
 
     iz = ia = ib = 0
-    sync_regions = cast(list[SyncRegion], merge3.find_sync_regions())   # type: ignore
+    sync_regions = merge3.find_sync_regions()
     for zmatch, zend, amatch, aend, bmatch, bend in sync_regions:
         zlines = base[iz:zmatch]
         alines = a[ia:amatch]
@@ -2986,7 +2983,7 @@ def internal_merge(base: list[str], a: list[str], b: list[str], labels: list[str
 class SubprocessSequenceMatcher:
     def __init__(
         self,
-        isjunk: Optional[Callable[[list[str]], bool]] = None,
+        isjunk: Optional[Callable[[str], bool]] = None,
         a: Sequence[str] = [],
         b: Sequence[str] = [],
         autojunk: bool = True,
