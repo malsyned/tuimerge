@@ -2500,7 +2500,6 @@ def has_conflict_markers(lines: list[str]) -> list[str]:
 
 
 def tokenize_merge(lines: list[str]) -> Generator[Token]:
-
     for i, line in enumerate(lines):
         lineno = i + 1
         if m := A_RE.fullmatch(line):
