@@ -2968,8 +2968,7 @@ def internal_merge(base: list[str], a: list[str], b: list[str], labels: list[str
                 resolution = Resolution.USE_B
             else:
                 resolution = Resolution.UNRESOLVED
-            decision = Decision(mkconflict(zlines, alines, blines), resolution)
-            yield decision
+            yield Decision(mkconflict(zlines, alines, blines), resolution)
             if zealous_ok and suffix:
                 yield Decision(mkconflict([], suffix, suffix), Resolution.USE_A)
         matchlines = base[zmatch:zend]
