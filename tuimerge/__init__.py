@@ -2931,6 +2931,18 @@ MergeGroupType = Union[
 ]
 
 
+def zealous_parts(
+        alines: list[str], blines: list[str],
+) -> tuple[list[str], list[str], list[str], list[str]]:
+    if alines == blines:
+        return [], alines, blines, []
+    prefix = list(common_prefix(alines, blines))
+    suffix = list(common_suffix(alines, blines))
+    adiff = alines[len(prefix):len(alines) - len(suffix)]
+    bdiff = blines[len(prefix):len(blines) - len(suffix)]
+    return prefix, adiff, bdiff, suffix
+
+
 def internal_merge(base: list[str], a: list[str], b: list[str], labels: list[str]) -> Generator[list[str] | Decision]:
     def mkconflict(base: Sequence[str], a: Sequence[str], b: Sequence[str]) -> Conflict:
         return Conflict(base_label, list(base), a_label, list(a), b_label, list(b))
@@ -2955,21 +2967,10 @@ def internal_merge(base: list[str], a: list[str], b: list[str], labels: list[str
         alines = a[ia:amatch]
         blines = b[ib:bmatch]
         if zlines or alines or blines:
-            prefix = list(common_prefix(alines, blines))
-            zealous_ok = not (len(prefix) == len(alines) == len(blines))
-            suffix: list[str]
-            if zealous_ok:
-                alines = alines[len(prefix):]
-                blines = blines[len(prefix):]
-                suffix = common_suffix(alines, blines)
-                alines = alines[:len(alines) - len(suffix)]
-                blines = blines[:len(blines) - len(suffix)]
-            else:
-                suffix = []  # pylance can't tell this is always set
+            prefix, alines, blines, suffix = zealous_parts(alines, blines)
 
-            if zealous_ok and prefix:
+            if prefix:
                 yield Decision(mkconflict([], prefix, prefix), Resolution.USE_A)
-
             if alines == blines or zlines == blines:
                 resolution = Resolution.USE_A
             elif zlines == alines:
@@ -2977,8 +2978,9 @@ def internal_merge(base: list[str], a: list[str], b: list[str], labels: list[str
             else:
                 resolution = Resolution.UNRESOLVED
             yield Decision(mkconflict(zlines, alines, blines), resolution)
-            if zealous_ok and suffix:
+            if suffix:
                 yield Decision(mkconflict([], suffix, suffix), Resolution.USE_A)
+
         matchlines = base[zmatch:zend]
         if matchlines:
             yield matchlines
