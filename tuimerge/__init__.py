@@ -3009,11 +3009,18 @@ class SubprocessSequenceMatcher:
         self._matches: list[difflib.Match] = []
         ai = bi = 0
         for aline, acount, bline, bcount in parse_diff(diff_output):
-            self._matches.append(difflib.Match(ai, bi, aline - ai))
+            self._append_nonempty(difflib.Match(ai, bi, aline - ai))
             ai = aline + acount
             bi = bline + bcount
-        self._matches.append(difflib.Match(ai, bi, len(a) - ai))
-        self._matches.append(difflib.Match(len(a), len(b), 0))
+        self._append_nonempty(difflib.Match(ai, bi, len(a) - ai))
+        self._append(difflib.Match(len(a), len(b), 0))
+
+    def _append_nonempty(self, m: difflib.Match):
+        if m.size:
+            self._append(m)
+
+    def _append(self, m: difflib.Match):
+        self._matches.append(m)
 
     def get_matching_blocks(self) -> list[difflib.Match]:
         """Return list of matching blocks as 3-tuples (i, j, n)."""
