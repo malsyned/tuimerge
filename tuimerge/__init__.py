@@ -7,7 +7,8 @@ import curses.ascii as ascii
 from functools import partial, wraps
 from math import ceil, floor
 import time
-from merge3 import Merge3
+import difflib
+from merge3 import Merge3, SequenceMatcherProtocol
 import argparse
 from dataclasses import dataclass, field
 from enum import Enum, IntEnum, auto
@@ -2938,7 +2939,14 @@ def internal_merge(base: list[str], a: list[str], b: list[str], labels: list[str
     base_label = next(label_iter, '')
     b_label = next(label_iter, '')
 
-    merge3 = Merge3(base,a, b, sequence_matcher=SubprocessSequenceMatcher)
+    # Merge3's types don't reference difflib.Match even though that's what it
+    # expects from its dependencies. It does a bunch of type ignoring to get
+    # around the issue, so we have to do a lot of casting to cope with it.
+    sequence_matcher = cast(
+        type[SequenceMatcherProtocol[str]],
+        SubprocessSequenceMatcher
+    )
+    merge3 = Merge3(base,a, b, sequence_matcher=sequence_matcher)
 
     iz = ia = ib = 0
     sync_regions = merge3.find_sync_regions()
@@ -2998,15 +3006,15 @@ class SubprocessSequenceMatcher:
             diff_output = do_diff2(
                 tmp_a.name, tmp_b.name, context=0)
 
-        self._matches: list[tuple[int, int, int]] = []
+        self._matches: list[difflib.Match] = []
         ai = bi = 0
         for aline, acount, bline, bcount in parse_diff(diff_output):
-            self._matches.append((ai, bi, aline - ai))
+            self._matches.append(difflib.Match(ai, bi, aline - ai))
             ai = aline + acount
             bi = bline + bcount
-        self._matches.append((ai, bi, len(a) - ai))
-        self._matches.append((len(a), len(b), 0))
+        self._matches.append(difflib.Match(ai, bi, len(a) - ai))
+        self._matches.append(difflib.Match(len(a), len(b), 0))
 
-    def get_matching_blocks(self) -> list[tuple[int, int, int]]:
+    def get_matching_blocks(self) -> list[difflib.Match]:
         """Return list of matching blocks as 3-tuples (i, j, n)."""
         return self._matches
