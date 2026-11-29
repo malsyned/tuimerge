@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Iterable, Iterator, Optional, Sequence, TypeVarTuple, cast
 from merge3 import Merge3, MergeRegion, SyncRegion
 import merge3
@@ -125,34 +126,42 @@ def chunks(
         m: Version,
 ) -> Iterator[Chunk]:
     merge = Merge3(z, a, b)
-    merge_blocks = list(sync_regions_to_block_alignments(merge.find_sync_regions()))
+    merge_blocks = sync_regions_to_block_alignments(merge.find_sync_regions())
     matches = merge.sequence_matcher(a=z, b=m).get_matching_blocks()
-    diff_blocks = list(difflib_matching_blocks_to_block_alignments(matches))
+    diff_blocks = difflib_matching_blocks_to_block_alignments(matches)
 
-    di = 0
-    for mi in range(len(merge_blocks) - 1):
-        mzstart, mastart, mbstart = merge_blocks[mi]
-        mzend, maend, mbend = merge_blocks[mi + 1]
-        dzstart, dmstart = diff_blocks[di]
-        dzend, dmend = diff_blocks[di + 1]
+    itm = pairwise(merge_blocks)
+    itd = pairwise(diff_blocks)
 
-        if mzstart != dzstart:
-            raise NotImplementedError
+    for (mzstart, mastart, mbstart), (mzend, maend, mbend) in itm:
+        (dzstart, dmstart), (dzend, dmend) = next(itd)
+
+        assert mzstart == dzstart
 
         zblock = z[mzstart:mzend]
         ablock = a[mastart:maend]
         bblock = b[mbstart:mbend]
         mblock = m[dmstart:dmend]
 
-        if (mblock[0].startswith('<<<<<<<')
+        resolution: Resolution | None
+        if (
+            mblock[0].startswith('<<<<<<<')
             and mblock[-1].startswith('|||||||')
-            and mblock[1:len(mblock) - 1] == ablock):
+            and mblock[1:-1] == ablock
+        ):
+            (_, block_dmstart), (_, block_dmend) = next(itd)
+            mzblock = m[block_dmstart:block_dmend]
+            (_, block_dmstart), (dzend, dmend) = next(itd)
+            mbblock = m[block_dmstart:dmend]
 
-            for _ in range(2):
-                di += 1
-                _dzstart, next_dmstart = diff_blocks[di]
-                dzend, dmend = diff_blocks[di + 1]
-                mblock.extend(m[next_dmstart:dmend])
+            assert mzblock == zblock
+            assert mbblock[0].startswith('=======')
+            assert mbblock[-1].startswith('>>>>>>>')
+            assert mbblock[1:-1] == bblock
+
+            mblock.extend(mzblock)
+            mblock.extend(mbblock)
+
             resolution = Resolution.UNRESOLVED
         elif mblock == zblock:
             resolution = None
@@ -163,16 +172,14 @@ def chunks(
         else:
             raise NotImplementedError
 
-        if mzend != dzend:
-            raise NotImplementedError
+        assert mzend == dzend
 
         chunk = Chunk(
             Range(mzstart, mzend),
             Range(mastart, maend),
             Range(mbstart, mbend),
             Range(dmstart, dmend),
-            resolution)
+            resolution
+        )
 
         yield chunk
-
-        di += 1
