@@ -116,12 +116,7 @@ def _matching_blocks_to_block_alignments(
         initial = cast(tuple[*TInts], tuple(cast(int, n) + size for n in match))
 
 
-def chunks(
-        z: Version,
-        a: Version,
-        b: Version,
-        m: Version,
-) -> Iterator[Chunk]:
+def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
     merge = Merge3(z, a, b)
     merge_blocks = sync_regions_to_block_alignments(merge.find_sync_regions())
     matches = merge.sequence_matcher(a=z, b=m).get_matching_blocks()
