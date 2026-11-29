@@ -8,7 +8,7 @@ import difflib
 from tuimerge import Resolution as Resolution
 
 
-Ts = TypeVarTuple('Ts')
+TInts = TypeVarTuple('TInts') # future: bound=int
 Version = list[str]
 
 
@@ -105,18 +105,15 @@ def difflib_matching_blocks_to_block_alignments(
 
 
 def _matching_blocks_to_block_alignments(
-        matching_blocks: Iterable[tuple[*Ts, int]],
-        initial: tuple[*Ts]
-) -> Iterator[tuple[*Ts]]:
-    yield initial
+        matching_blocks: Iterable[tuple[*TInts, int]],
+        initial: tuple[*TInts]
+) -> Iterator[tuple[*TInts]]:
     for *rest, size in matching_blocks:
-        match = tuple(rest)
+        match = cast(tuple[*TInts], tuple(rest))
+        yield initial
         if match != initial:
-            yield cast(tuple[*Ts], match)
-        next = cast(tuple[*Ts], tuple(cast(int, n) + size for n in match))
-        if size:
-            yield next
-        initial = next
+            yield match
+        initial = cast(tuple[*TInts], tuple(cast(int, n) + size for n in match))
 
 
 def chunks(
