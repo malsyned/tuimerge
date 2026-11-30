@@ -135,12 +135,24 @@ def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
         bblock = b[mbstart:mbend]
         mblock = m[dmstart:dmend]
 
-        resolution: Resolution | None
-        if (
-            mblock[0].startswith('<<<<<<<')
-            and mblock[-1].startswith('|||||||')
-            and mblock[1:-1] == ablock
-        ):
+        if mblock[-1].startswith('|||||||'):
+            start_marker = next((i for (i, line) in enumerate(mblock)
+                                 if line.startswith('<<<<<<<')), None)
+            assert start_marker is not None
+
+            prefix = mblock[:start_marker]
+            assert ablock[:start_marker] == prefix
+            assert bblock[:start_marker] == prefix
+
+            if start_marker:
+                yield Chunk(
+                    Range(mzstart, mzstart),
+                    Range(mastart, mastart + start_marker),
+                    Range(mbstart, mbstart + start_marker),
+                    Range(dmstart, dmstart + start_marker),
+                    Resolution.USE_A
+                )
+
             (_, block_dmstart), (_, block_dmend) = next(itd)
             mzblock = m[block_dmstart:block_dmend]
             (_, block_dmstart), (dzend, dmend) = next(itd)
@@ -148,30 +160,48 @@ def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
 
             assert mzblock == zblock
             assert mbblock[0].startswith('=======')
-            assert mbblock[-1].startswith('>>>>>>>')
-            assert mbblock[1:-1] == bblock
 
-            mblock.extend(mzblock)
-            mblock.extend(mbblock)
+            end_marker = next((i for (i, line) in enumerate(reversed(mbblock))
+                               if line.startswith('>>>>>>>')), None)
+            assert end_marker is not None
 
-            resolution = Resolution.UNRESOLVED
-        elif mblock == zblock:
-            resolution = None
-        elif mblock == ablock:
-            resolution = Resolution.USE_A
-        elif mblock == bblock:
-            resolution = Resolution.USE_B
+            suffix = mbblock[len(mbblock) - end_marker:]
+            assert ablock[len(ablock) - end_marker:] == suffix
+            assert bblock[len(bblock) - end_marker:] == suffix
+
+            yield Chunk(
+                Range(mzstart, mzend),
+                Range(mastart + start_marker, maend - end_marker),
+                Range(mbstart + start_marker, mbend - end_marker),
+                Range(dmstart + start_marker, dmend - end_marker),
+                Resolution.UNRESOLVED
+            )
+
+            if end_marker:
+                yield Chunk(
+                    Range(mzend, mzend),
+                    Range(maend - end_marker, maend),
+                    Range(mbend - end_marker, mbend),
+                    Range(dmend - end_marker, dmend),
+                    Resolution.USE_A
+                )
         else:
-            raise NotImplementedError
+            resolution: Resolution | None
+            if mblock == zblock:
+                resolution = None
+            elif mblock == ablock:
+                resolution = Resolution.USE_A
+            elif mblock == bblock:
+                resolution = Resolution.USE_B
+            else:
+                raise NotImplementedError
+
+            yield Chunk(
+                Range(mzstart, mzend),
+                Range(mastart, maend),
+                Range(mbstart, mbend),
+                Range(dmstart, dmend),
+                resolution
+            )
 
         assert mzend == dzend
-
-        chunk = Chunk(
-            Range(mzstart, mzend),
-            Range(mastart, maend),
-            Range(mbstart, mbend),
-            Range(dmstart, dmend),
-            resolution
-        )
-
-        yield chunk

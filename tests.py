@@ -2,8 +2,6 @@ import difflib
 from typing import Any
 import unittest
 
-from merge3 import Merge3
-
 import tuimerge.v2 as tuimerge
 from tuimerge.v2 import Version
 
@@ -17,8 +15,34 @@ def test_lines(s: str | None) -> list[str]:
     return [f'{l}\n' for l in s.replace(' ', '').split('.')]
 
 
+def zmerge_lines(
+        z: Version, a: Version, b: Version, *args: Any, **kwargs: Any
+) -> Version:
+    return list(tuimerge.ZMerge3(z, a, b).merge_lines(*args, **kwargs))
+
+
 class ZMergeTests(unittest.TestCase):
-    pass
+    def test_zealous_merge(self):
+        z = test_lines('a.b.c .d.e')
+        a = test_lines('a.B.cc.D.e')
+        b = test_lines('a.B.cC.D.e')
+        m = zmerge_lines(z, a, b, base_marker='|||||||')
+
+        self.assertEqual(m, [
+            'a\n',
+            'B\n',
+            '<<<<<<<\n',
+            'cc\n',
+            '|||||||\n',
+            'b\n',
+            'c\n',
+            'd\n',
+            '=======\n',
+            'cC\n',
+            '>>>>>>>\n',
+            'D\n',
+            'e\n'
+        ])
 
 
 class HelperTests(unittest.TestCase):
@@ -96,13 +120,9 @@ class HelperTests(unittest.TestCase):
         ])
 
 
-def merge_lines(z: Version, a: Version, b: Version, *args: Any, **kwargs: Any) -> Version:
-    return list(Merge3(z, a, b).merge_lines(*args, **kwargs))
-
-
 class ChunkTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.maxDiff = 1000
+        self.maxDiff = 2000
         return super().setUp()
 
     def test_all_empty(self):
@@ -121,7 +141,7 @@ class ChunkTests(unittest.TestCase):
         z = test_lines('a.b.c.d.e')
         a = test_lines('A.B.C.D.E')
         b = z
-        m = merge_lines(z, a, b)
+        m = zmerge_lines(z, a, b)
 
         chunks = list(tuimerge.chunks(z, a, b, m))
 
@@ -133,7 +153,7 @@ class ChunkTests(unittest.TestCase):
         z = test_lines('a.b.c.d.e')
         a = z
         b = test_lines('A.B.C.D.E')
-        m = merge_lines(z, a, b)
+        m = zmerge_lines(z, a, b)
 
         chunks = list(tuimerge.chunks(z, a, b, m))
 
@@ -145,7 +165,7 @@ class ChunkTests(unittest.TestCase):
         z = test_lines('a.b.c.d.e')
         a = test_lines('A.B.c.d.e')
         b = z
-        m = merge_lines(z, a, b)
+        m = zmerge_lines(z, a, b)
 
         chunks = list(tuimerge.chunks(z, a, b, m))
 
@@ -158,7 +178,7 @@ class ChunkTests(unittest.TestCase):
         z = test_lines('a.b.c.d.e')
         a = test_lines('a.b.C.D.e')
         b = z
-        m = merge_lines(z, a, b)
+        m = zmerge_lines(z, a, b)
 
         chunks = list(tuimerge.chunks(z, a, b, m))
 
@@ -172,7 +192,7 @@ class ChunkTests(unittest.TestCase):
         z = test_lines('a.b.c.d.e')
         a = test_lines('a.b.c.D.E')
         b = z
-        m = merge_lines(z, a, b)
+        m = zmerge_lines(z, a, b)
 
         chunks = list(tuimerge.chunks(z, a, b, m))
 
@@ -185,7 +205,7 @@ class ChunkTests(unittest.TestCase):
         z = test_lines('a.b.c.d.e')
         a = test_lines('a.B.c.d.e')
         b = test_lines('a.b.c.D.e')
-        m = merge_lines(z, a, b)
+        m = zmerge_lines(z, a, b)
 
         chunks = list(tuimerge.chunks(z, a, b, m))
 
@@ -201,7 +221,7 @@ class ChunkTests(unittest.TestCase):
         z = test_lines('a. b.   c.   d. e')
         a = test_lines('a. B.B. c.   d. e')
         b = test_lines('a. b.   c. D.D. e')
-        m = merge_lines(z, a, b)
+        m = zmerge_lines(z, a, b)
 
         chunks = list(tuimerge.chunks(z, a, b, m))
 
@@ -217,7 +237,7 @@ class ChunkTests(unittest.TestCase):
         z = test_lines('a.b. c.d.e')
         a = test_lines('a.B. c.d.e')
         b = test_lines('a.bb.c.d.e')
-        m = merge_lines(z, a, b, base_marker='|||||||')
+        m = zmerge_lines(z, a, b, base_marker='|||||||')
 
         chunks = list(tuimerge.chunks(z, a, b, m))
 
@@ -225,4 +245,20 @@ class ChunkTests(unittest.TestCase):
             C(R(0, 1), R(0, 1), R(0, 1), R(0, 1)),
             C(R(1, 2), R(1, 2), R(1, 2), R(1, 8), tuimerge.Resolution.UNRESOLVED),
             C(R(2, 5), R(2, 5), R(2, 5), R(8, 11)),
+        ])
+
+    def test_zealous(self):
+        z = test_lines('a.b.c .d.e')
+        a = test_lines('a.B.cc.D.e')
+        b = test_lines('a.B.cC.D.e')
+        m = zmerge_lines(z, a, b, base_marker='|||||||')
+
+        chunks = list(tuimerge.chunks(z, a, b, m))
+
+        self.assertEqual(chunks, [
+            C(R(0, 1), R(0, 1), R(0, 1), R(0, 1)),
+            C(R(1, 1), R(1, 2), R(1, 2), R(1, 2),   tuimerge.Resolution.USE_A),
+            C(R(1, 4), R(2, 3), R(2, 3), R(2, 11),  tuimerge.Resolution.UNRESOLVED),
+            C(R(4, 4), R(3, 4), R(3, 4), R(11, 12), tuimerge.Resolution.USE_A),
+            C(R(4, 5), R(4, 5), R(4, 5), R(12, 13)),
         ])
