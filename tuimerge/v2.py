@@ -117,6 +117,8 @@ def _matching_blocks_to_block_alignments(
 
 
 def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
+    resolution: Resolution | None
+
     merge = Merge3(z, a, b)
     merge_blocks = sync_regions_to_block_alignments(merge.find_sync_regions())
     matches = merge.sequence_matcher(a=z, b=m).get_matching_blocks()
@@ -141,16 +143,30 @@ def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
             assert start_marker is not None
 
             prefix = mblock[:start_marker]
-            assert ablock[:start_marker] == prefix
-            assert bblock[:start_marker] == prefix
+
+            zealous_start_adjust = 0
+            if (
+                prefix == ablock[:start_marker]
+                and prefix == bblock[:start_marker]
+            ):
+                zealous_start_adjust = start_marker
+                resolution = Resolution.USE_A
+            elif (
+                ablock[:start_marker // 2] == bblock[:start_marker // 2]
+                and prefix == ablock[:start_marker // 2] * 2
+            ):
+                zealous_start_adjust = start_marker // 2
+                resolution = Resolution.USE_A_FIRST
+            else:
+                raise NotImplementedError
 
             if start_marker:
                 yield Chunk(
                     Range(mzstart, mzstart),
-                    Range(mastart, mastart + start_marker),
-                    Range(mbstart, mbstart + start_marker),
+                    Range(mastart, mastart + zealous_start_adjust),
+                    Range(mbstart, mbstart + zealous_start_adjust),
                     Range(dmstart, dmstart + start_marker),
-                    Resolution.USE_A
+                    resolution
                 )
 
             (_, block_dmstart), (_, block_dmend) = next(itd)
@@ -165,14 +181,27 @@ def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
                                if line.startswith('>>>>>>>')), None)
             assert end_marker is not None
 
+            zealous_end_adjust = 0
             suffix = mbblock[len(mbblock) - end_marker:]
-            assert ablock[len(ablock) - end_marker:] == suffix
-            assert bblock[len(bblock) - end_marker:] == suffix
+            if (
+                suffix == ablock[len(ablock) - end_marker:]
+                and suffix == bblock[len(bblock) - end_marker:]
+            ):
+                zealous_end_adjust = end_marker
+                resolution = Resolution.USE_A
+            elif (
+                ablock[len(ablock) - end_marker // 2:] == bblock[len(bblock) - end_marker // 2:]
+                and suffix == ablock[len(ablock) - end_marker // 2:] * 2
+            ):
+                zealous_end_adjust = end_marker // 2
+                resolution = Resolution.USE_A_FIRST
+            else:
+                raise NotImplementedError
 
             yield Chunk(
                 Range(mzstart, mzend),
-                Range(mastart + start_marker, maend - end_marker),
-                Range(mbstart + start_marker, mbend - end_marker),
+                Range(mastart + zealous_start_adjust, maend - zealous_end_adjust),
+                Range(mbstart + zealous_start_adjust, mbend - zealous_end_adjust),
                 Range(dmstart + start_marker, dmend - end_marker),
                 Resolution.UNRESOLVED
             )
@@ -180,19 +209,22 @@ def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
             if end_marker:
                 yield Chunk(
                     Range(mzend, mzend),
-                    Range(maend - end_marker, maend),
-                    Range(mbend - end_marker, mbend),
+                    Range(maend - zealous_end_adjust, maend),
+                    Range(mbend - zealous_end_adjust, mbend),
                     Range(dmend - end_marker, dmend),
-                    Resolution.USE_A
+                    resolution
                 )
         else:
-            resolution: Resolution | None
             if mblock == zblock:
                 resolution = None
             elif mblock == ablock:
                 resolution = Resolution.USE_A
             elif mblock == bblock:
                 resolution = Resolution.USE_B
+            elif mblock == ablock + bblock:
+                resolution = Resolution.USE_A_FIRST
+            elif mblock == bblock + ablock:
+                resolution = Resolution.USE_B_FIRST
             else:
                 raise NotImplementedError
 
