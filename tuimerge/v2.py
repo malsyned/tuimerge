@@ -192,9 +192,7 @@ def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
 
                     assert mzblock == zblock
                     assert mbblock[0].startswith('=======')
-
                     assert list_startswith(mbblock[1:], bblock)
-                    assert mbblock[1:len(bblock) + 1] == bblock
                     assert mbblock[len(bblock) + 1].startswith('>>>>>>>')
 
                     mblock.extend(mzblock)
