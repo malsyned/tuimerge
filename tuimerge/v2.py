@@ -1,11 +1,11 @@
 from dataclasses import dataclass
 from itertools import pairwise
 import operator
-from typing import Iterable, Iterator, Optional, Sequence, TypeVarTuple, cast
+from typing import Optional, TypeVarTuple, cast
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from merge3 import Merge3, MergeRegion, SequenceMatcherProtocol, SyncRegion
 import merge3
 import difflib
-from collections.abc import Callable
 
 from tuimerge import Resolution as Resolution
 
