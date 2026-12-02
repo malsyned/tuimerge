@@ -1,9 +1,11 @@
 from dataclasses import dataclass
 from itertools import pairwise
+import operator
 from typing import Iterable, Iterator, Optional, Sequence, TypeVarTuple, cast
-from merge3 import Merge3, MergeRegion, SyncRegion
+from merge3 import Merge3, MergeRegion, SequenceMatcherProtocol, SyncRegion
 import merge3
 import difflib
+from collections.abc import Callable
 
 from tuimerge import Resolution as Resolution
 
@@ -22,9 +24,10 @@ class ZMerge3(Merge3[merge3.T]):
             _, base_start, base_end, a_start, a_end, b_start, b_end = region
 
             prefix_size, za_end, zb_end, suffix_size = \
-                self._zealous_parts_positions(
+                _zealous_parts_positions(
                     self.a[Range(a_start, a_end).slice],
                     self.b[Range(b_start, b_end).slice],
+                    self.sequence_matcher
             )
 
             if prefix_size:
@@ -37,23 +40,24 @@ class ZMerge3(Merge3[merge3.T]):
             if suffix_size:
                 yield 'same', a_end - suffix_size, a_end
 
-    def _zealous_parts_positions(
-            self,
-            alines: Sequence[merge3.T], blines: Sequence[merge3.T]
-    ) -> tuple[int, int, int, int]:
-        matcher = self.sequence_matcher(a=alines, b=blines)
-        matches = cast(Sequence[difflib.Match], matcher.get_matching_blocks())
-        sentinel = matches[-1]
-        first = matches[0]
-        last = matches[-2] if len(matches) > 1 else None
-        prefix = first if first.a == first.b == 0 else difflib.Match(0, 0, 0)
-        suffix = last if last and (
-            difflib.Match(last.a + last.size, last.b + last.size, 0) == sentinel
-        ) else sentinel
 
-        if prefix == suffix:
-            return 0, prefix.size, prefix.size, 0
-        return prefix.size, suffix.a, suffix.b, suffix.size
+def _zealous_parts_positions(
+        alines: Sequence[merge3.T], blines: Sequence[merge3.T],
+        sequence_matcher: type[SequenceMatcherProtocol[merge3.T]]
+) -> tuple[int, int, int, int]:
+    matcher = sequence_matcher(a=alines, b=blines)
+    matches = cast(Sequence[difflib.Match], matcher.get_matching_blocks())
+    sentinel = matches[-1]
+    first = matches[0]
+    last = matches[-2] if len(matches) > 1 else None
+    prefix = first if first.a == first.b == 0 else difflib.Match(0, 0, 0)
+    suffix = last if last and (
+        difflib.Match(last.a + last.size, last.b + last.size, 0) == sentinel
+    ) else sentinel
+
+    if prefix == suffix:
+        return 0, prefix.size, prefix.size, 0
+    return prefix.size, suffix.a, suffix.b, suffix.size
 
 
 @dataclass
@@ -116,11 +120,32 @@ def _matching_blocks_to_block_alignments(
         initial = cast(tuple[*TInts], tuple(cast(int, n) + size for n in match))
 
 
+def zealous_block_alignments(
+        merge: Merge3[str],
+) -> Iterator[tuple[int, int, int]]:
+    merge_blocks = sync_regions_to_block_alignments(merge.find_sync_regions())
+    yield (0, 0, 0)
+    for (zstart, astart, bstart), (zend, aend, bend) in pairwise(merge_blocks):
+        prefix, _, _, suffix = _zealous_parts_positions(
+            merge.a[astart:aend],
+            merge.b[bstart:bend],
+            merge.sequence_matcher
+        )
+        if prefix:
+            yield zstart, astart + prefix, bstart + prefix
+        yield zend, aend - suffix, bend - suffix
+        if suffix:
+            yield zend, aend, bend
+
+
+def list_startswith[T](big: list[T], small: list[T]) -> bool:
+    return big[:len(small)] == small
+
+
 def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
     resolution: Resolution | None
-
     merge = Merge3(z, a, b)
-    merge_blocks = sync_regions_to_block_alignments(merge.find_sync_regions())
+    merge_blocks = zealous_block_alignments(merge)
     matches = merge.sequence_matcher(a=z, b=m).get_matching_blocks()
     diff_blocks = difflib_matching_blocks_to_block_alignments(matches)
 
@@ -132,108 +157,66 @@ def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
 
         assert mzstart == dzstart
 
-        zblock = z[mzstart:mzend]
-        ablock = a[mastart:maend]
-        bblock = b[mbstart:mbend]
-        mblock = m[dmstart:dmend]
+        while True:
+            zblock = z[mzstart:mzend]
+            ablock = a[mastart:maend]
+            bblock = b[mbstart:mbend]
+            mblock = m[dmstart:dmend]
 
-        if mblock[-1].startswith('|||||||'):
-            start_marker = next((i for (i, line) in enumerate(mblock)
-                                 if line.startswith('<<<<<<<')), None)
-            assert start_marker is not None
+            matchers: list[tuple[
+                Version,
+                Callable[[list[str], list[str]], bool],
+                Resolution | None
+            ]] = [
+                (zblock,          operator.eq,     None),
+                (ablock + bblock, list_startswith, Resolution.USE_A_FIRST),
+                (bblock + ablock, list_startswith, Resolution.USE_B_FIRST),
+                (ablock,          list_startswith, Resolution.USE_A),
+                (bblock,          list_startswith, Resolution.USE_B),
+            ]
 
-            prefix = mblock[:start_marker]
-
-            zealous_start_adjust = 0
-            if (
-                prefix == ablock[:start_marker]
-                and prefix == bblock[:start_marker]
-            ):
-                zealous_start_adjust = start_marker
-                resolution = Resolution.USE_A
-            elif (
-                ablock[:start_marker // 2] == bblock[:start_marker // 2]
-                and prefix == ablock[:start_marker // 2] * 2
-            ):
-                zealous_start_adjust = start_marker // 2
-                resolution = Resolution.USE_A_FIRST
+            for expected, match_fun, res in matchers:
+                if match_fun(mblock, expected):
+                    resolution = res
+                    new_dmstart = dmstart + len(expected)
+                    break
             else:
-                raise NotImplementedError
+                if (
+                    mblock[0].startswith('<<<<<<<')
+                    and mblock[-1].startswith('|||||||')
+                    and mblock[1:-1] == ablock
+                ):
+                    (_, block_dmstart), (_, block_dmend) = next(itd)
+                    mzblock = m[block_dmstart:block_dmend]
+                    (_, block_dmstart), (dzend, dmend) = next(itd)
+                    mbblock = m[block_dmstart:dmend]
 
-            if start_marker:
-                yield Chunk(
-                    Range(mzstart, mzstart),
-                    Range(mastart, mastart + zealous_start_adjust),
-                    Range(mbstart, mbstart + zealous_start_adjust),
-                    Range(dmstart, dmstart + start_marker),
-                    resolution
-                )
+                    assert mzblock == zblock
+                    assert mbblock[0].startswith('=======')
 
-            (_, block_dmstart), (_, block_dmend) = next(itd)
-            mzblock = m[block_dmstart:block_dmend]
-            (_, block_dmstart), (dzend, dmend) = next(itd)
-            mbblock = m[block_dmstart:dmend]
+                    assert list_startswith(mbblock[1:], bblock)
+                    assert mbblock[1:len(bblock) + 1] == bblock
+                    assert mbblock[len(bblock) + 1].startswith('>>>>>>>')
 
-            assert mzblock == zblock
-            assert mbblock[0].startswith('=======')
+                    mblock.extend(mzblock)
+                    mblock.extend(mbblock)
 
-            end_marker = next((i for (i, line) in enumerate(reversed(mbblock))
-                               if line.startswith('>>>>>>>')), None)
-            assert end_marker is not None
-
-            zealous_end_adjust = 0
-            suffix = mbblock[len(mbblock) - end_marker:]
-            if (
-                suffix == ablock[len(ablock) - end_marker:]
-                and suffix == bblock[len(bblock) - end_marker:]
-            ):
-                zealous_end_adjust = end_marker
-                resolution = Resolution.USE_A
-            elif (
-                ablock[len(ablock) - end_marker // 2:] == bblock[len(bblock) - end_marker // 2:]
-                and suffix == ablock[len(ablock) - end_marker // 2:] * 2
-            ):
-                zealous_end_adjust = end_marker // 2
-                resolution = Resolution.USE_A_FIRST
-            else:
-                raise NotImplementedError
-
-            yield Chunk(
-                Range(mzstart, mzend),
-                Range(mastart + zealous_start_adjust, maend - zealous_end_adjust),
-                Range(mbstart + zealous_start_adjust, mbend - zealous_end_adjust),
-                Range(dmstart + start_marker, dmend - end_marker),
-                Resolution.UNRESOLVED
-            )
-
-            if end_marker:
-                yield Chunk(
-                    Range(mzend, mzend),
-                    Range(maend - zealous_end_adjust, maend),
-                    Range(mbend - zealous_end_adjust, mbend),
-                    Range(dmend - end_marker, dmend),
-                    resolution
-                )
-        else:
-            if mblock == zblock:
-                resolution = None
-            elif mblock == ablock:
-                resolution = Resolution.USE_A
-            elif mblock == bblock:
-                resolution = Resolution.USE_B
-            elif mblock == ablock + bblock:
-                resolution = Resolution.USE_A_FIRST
-            elif mblock == bblock + ablock:
-                resolution = Resolution.USE_B_FIRST
-            else:
-                raise NotImplementedError
+                    resolution = Resolution.UNRESOLVED
+                    new_dmstart = block_dmstart + 1 + len(bblock) + 1
+                else:
+                    raise NotImplementedError
 
             yield Chunk(
                 Range(mzstart, mzend),
                 Range(mastart, maend),
                 Range(mbstart, mbend),
-                Range(dmstart, dmend),
+                Range(dmstart, new_dmstart),
                 resolution
             )
 
+            dmstart = new_dmstart
+            if dmstart >= dmend:
+                break
+
+            (mzstart, mastart, mbstart), (mzend, maend, mbend) = next(itm)
         assert mzend == dzend

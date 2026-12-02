@@ -2,6 +2,8 @@ import difflib
 from typing import Any
 import unittest
 
+from merge3 import Merge3
+
 import tuimerge.v2 as tuimerge
 from tuimerge.v2 import Version
 
@@ -119,6 +121,33 @@ class HelperTests(unittest.TestCase):
             (8, 8),
         ])
 
+    def test_zealous_block_alignments(self):
+        z = test_lines('a.  b.c.d.  e')
+        a = test_lines('a.B.cc.   D.e')
+        b = test_lines('a.B.cC.   D.e')
+
+        alignments = tuimerge.zealous_block_alignments(Merge3(z, a, b))
+        self.assertEqual(list(alignments), [
+            (0, 0, 0),
+            (1, 1, 1),
+            (1, 2, 2),
+            (4, 3, 3),
+            (4, 4, 4),
+            (5, 5, 5),
+        ])
+
+    def test_zealous_block_alignment_passthrough(self):
+        z = test_lines('a.b. c .d. e')
+        a = test_lines('a.B. cc.D. e')
+        b = test_lines('a.bb.cC.dd.e')
+
+        alignments = tuimerge.zealous_block_alignments(Merge3(z, a, b))
+        self.assertEqual(list(alignments), [
+            (0, 0, 0),
+            (1, 1, 1),
+            (4, 4, 4),
+            (5, 5, 5),
+        ])
 
 class ChunkTests(unittest.TestCase):
     def setUp(self) -> None:
@@ -247,7 +276,7 @@ class ChunkTests(unittest.TestCase):
             C(R(2, 5), R(2, 5), R(2, 5), R(8, 11)),
         ])
 
-    def test_zealous(self):
+    def test_zealous_conflict(self):
         z = test_lines('a.b.c .d.e')
         a = test_lines('a.B.cc.D.e')
         b = test_lines('a.B.cC.D.e')
@@ -309,6 +338,22 @@ class ChunkTests(unittest.TestCase):
             C(R(4, 5), R(4, 5), R(4, 5), R(13, 14)),
         ])
 
+    def test_use_a_zealous_conflict(self):
+        z = test_lines('a.  b.c.d.  e')
+        a = test_lines('a.B.cc.   D.e')
+        b = test_lines('a.B.cC.   D.e')
+        m = test_lines('a.B.cc.   D.e')
+
+        chunks = list(tuimerge.chunks(z, a, b, m))
+
+        self.assertEqual(chunks, [
+            C(R(0, 1), R(0, 1), R(0, 1), R(0, 1)),
+            C(R(1, 1), R(1, 2), R(1, 2), R(1, 2), tuimerge.Resolution.USE_A),
+            C(R(1, 4), R(2, 3), R(2, 3), R(2, 3), tuimerge.Resolution.USE_A),
+            C(R(4, 4), R(3, 4), R(3, 4), R(3, 4), tuimerge.Resolution.USE_A),
+            C(R(4, 5), R(4, 5), R(4, 5), R(4, 5)),
+        ])
+
     def test_use_b_and_a_middle(self):
         z = test_lines('a.b.c.d.e')
         a = test_lines('a.B.c.d.e')
@@ -323,6 +368,9 @@ class ChunkTests(unittest.TestCase):
             C(R(2, 5), R(2, 5), R(2, 5), R(3, 6)),
         ])
 
+    # USE_A in middle of zealous
     # USE_A_FIRST in middle of zealous
+    # USE_B in middle of zealous
+    # USE_B_FIRST in middle of zealous
     # USE_BASE
     # EDITED (phew)
