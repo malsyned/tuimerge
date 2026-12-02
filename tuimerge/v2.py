@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from itertools import pairwise
 import operator
-from typing import Optional, TypeVarTuple, cast
+from typing import Optional, cast
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from merge3 import Merge3, MergeRegion, SequenceMatcherProtocol, SyncRegion
 import merge3
@@ -10,7 +10,6 @@ import difflib
 from tuimerge import Resolution as Resolution
 
 
-TInts = TypeVarTuple('TInts') # future: bound=int
 Version = list[str]
 
 
@@ -41,9 +40,9 @@ class ZMerge3(Merge3[merge3.T]):
                 yield 'same', a_end - suffix_size, a_end
 
 
-def _zealous_parts_positions(
-        alines: Sequence[merge3.T], blines: Sequence[merge3.T],
-        sequence_matcher: type[SequenceMatcherProtocol[merge3.T]]
+def _zealous_parts_positions[T](
+        alines: Sequence[T], blines: Sequence[T],
+        sequence_matcher: type[SequenceMatcherProtocol[T]]
 ) -> tuple[int, int, int, int]:
     matcher = sequence_matcher(a=alines, b=blines)
     matches = cast(Sequence[difflib.Match], matcher.get_matching_blocks())
@@ -108,7 +107,7 @@ def difflib_matching_blocks_to_block_alignments(
     return _matching_blocks_to_block_alignments(matching_blocks, (0, 0))
 
 
-def _matching_blocks_to_block_alignments(
+def _matching_blocks_to_block_alignments[*TInts](
         matching_blocks: Iterable[tuple[*TInts, int]],
         initial: tuple[*TInts]
 ) -> Iterator[tuple[*TInts]]:
