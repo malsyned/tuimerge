@@ -111,12 +111,13 @@ def _matching_blocks_to_block_alignments[*TInts](
         matching_blocks: Iterable[tuple[*TInts, int]],
         initial: tuple[*TInts]
 ) -> Iterator[tuple[*TInts]]:
-    for *rest, size in matching_blocks:
-        match = cast(tuple[*TInts], tuple(rest))
+    for *match_list, size in matching_blocks:
+        match = cast(tuple[*TInts], tuple(match_list))
         yield initial
         if match != initial:
             yield match
-        initial = cast(tuple[*TInts], tuple(cast(int, n) + size for n in match))
+        new_initial = tuple(cast(int, n) + size for n in match)
+        initial = cast(tuple[*TInts], new_initial)
 
 
 def zealous_block_alignments(
@@ -141,12 +142,17 @@ def list_startswith[T](big: list[T], small: list[T]) -> bool:
     return big[:len(small)] == small
 
 
+ResolutionMatcher = tuple[
+    Callable[[list[str], list[str]], bool],
+    Version,
+    Resolution | None
+]
+
 def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
-    resolution: Resolution | None
     merge = Merge3(z, a, b)
     merge_blocks = zealous_block_alignments(merge)
-    matches = merge.sequence_matcher(a=z, b=m).get_matching_blocks()
-    diff_blocks = difflib_matching_blocks_to_block_alignments(matches)
+    diff_matches = merge.sequence_matcher(a=z, b=m).get_matching_blocks()
+    diff_blocks = difflib_matching_blocks_to_block_alignments(diff_matches)
 
     itm = pairwise(merge_blocks)
     itd = pairwise(diff_blocks)
@@ -162,19 +168,15 @@ def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
             bblock = b[mbstart:mbend]
             mblock = m[dmstart:dmend]
 
-            matchers: list[tuple[
-                Version,
-                Callable[[list[str], list[str]], bool],
-                Resolution | None
-            ]] = [
-                (zblock,          operator.eq,     None),
-                (ablock + bblock, list_startswith, Resolution.USE_A_FIRST),
-                (bblock + ablock, list_startswith, Resolution.USE_B_FIRST),
-                (ablock,          list_startswith, Resolution.USE_A),
-                (bblock,          list_startswith, Resolution.USE_B),
+            resolution: Resolution | None
+            matchers: list[ResolutionMatcher] = [
+                (operator.eq,     zblock,          None),
+                (list_startswith, ablock + bblock, Resolution.USE_A_FIRST),
+                (list_startswith, bblock + ablock, Resolution.USE_B_FIRST),
+                (list_startswith, ablock,          Resolution.USE_A),
+                (list_startswith, bblock,          Resolution.USE_B),
             ]
-
-            for expected, match_fun, res in matchers:
+            for match_fun, expected, res in matchers:
                 if match_fun(mblock, expected):
                     resolution = res
                     new_dmstart = dmstart + len(expected)
