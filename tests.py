@@ -289,6 +289,38 @@ class ChunkTests(unittest.TestCase):
             C(R(2, 5), R(2, 5), R(2, 5), R(3, 6)),
         ])
 
+    def test_use_a_zealous_prefix(self):
+        z = test_lines('a.  b.c.d.                e')
+        a = test_lines('a.B.cc.                 D.e')
+        b = test_lines('a.B.cC.                 D.e')
+        m = test_lines('a.B.<.cc.|.b.c.d.=.cC.>.D.e')
+
+        chunks = list(tuimerge.chunks(z, a, b, m))
+
+        self.assertEqual(chunks, [
+            C(R(0, 1), R(0, 1), R(0, 1), R(0, 1)),
+            C(R(1, 1), R(1, 2), R(1, 2), R(1, 2),   tuimerge.Resolution.USE_A),
+            C(R(1, 4), R(2, 3), R(2, 3), R(2, 11),  tuimerge.Resolution.UNRESOLVED),
+            C(R(4, 4), R(3, 4), R(3, 4), R(11, 12), tuimerge.Resolution.USE_A),
+            C(R(4, 5), R(4, 5), R(4, 5), R(12, 13)),
+        ])
+
+    def test_use_a_zealous_suffix(self):
+        z = test_lines('a.  b.c.d.                e')
+        a = test_lines('a.B.cc.                 D.e')
+        b = test_lines('a.B.cC.                 D.e')
+        m = test_lines('a.B.<.cc.|.b.c.d.=.cC.>.D.e')
+
+        chunks = list(tuimerge.chunks(z, a, b, m))
+
+        self.assertEqual(chunks, [
+            C(R(0, 1), R(0, 1), R(0, 1), R(0, 1)),
+            C(R(1, 1), R(1, 2), R(1, 2), R(1, 2),   tuimerge.Resolution.USE_A),
+            C(R(1, 4), R(2, 3), R(2, 3), R(2, 11),  tuimerge.Resolution.UNRESOLVED),
+            C(R(4, 4), R(3, 4), R(3, 4), R(11, 12), tuimerge.Resolution.USE_A),
+            C(R(4, 5), R(4, 5), R(4, 5), R(12, 13)),
+        ])
+
     def test_use_a_and_b_zealous_prefix(self):
         z = test_lines('a.    b.c.d.                e')
         a = test_lines('a.B.  cc.                 D.e')
@@ -337,6 +369,54 @@ class ChunkTests(unittest.TestCase):
             C(R(4, 5), R(4, 5), R(4, 5), R(4, 5)),
         ])
 
+    def test_use_b_zealous_conflict(self):
+        z = test_lines('a.  b.c.d.  e')
+        a = test_lines('a.B.cc.   D.e')
+        b = test_lines('a.B.cC.   D.e')
+        m = test_lines('a.B.cC.   D.e')
+
+        chunks = list(tuimerge.chunks(z, a, b, m))
+
+        self.assertEqual(chunks, [
+            C(R(0, 1), R(0, 1), R(0, 1), R(0, 1)),
+            C(R(1, 1), R(1, 2), R(1, 2), R(1, 2), tuimerge.Resolution.USE_A),
+            C(R(1, 4), R(2, 3), R(2, 3), R(2, 3), tuimerge.Resolution.USE_B),
+            C(R(4, 4), R(3, 4), R(3, 4), R(3, 4), tuimerge.Resolution.USE_A),
+            C(R(4, 5), R(4, 5), R(4, 5), R(4, 5)),
+        ])
+
+    def test_use_a_and_b_zealous_conflict(self):
+        z = test_lines('a.  b.c.d.  e')
+        a = test_lines('a.B.cc.   D.e')
+        b = test_lines('a.B.cC.   D.e')
+        m = test_lines('a.B.cc.cC.D.e')
+
+        chunks = list(tuimerge.chunks(z, a, b, m))
+
+        self.assertEqual(chunks, [
+            C(R(0, 1), R(0, 1), R(0, 1), R(0, 1)),
+            C(R(1, 1), R(1, 2), R(1, 2), R(1, 2), tuimerge.Resolution.USE_A),
+            C(R(1, 4), R(2, 3), R(2, 3), R(2, 4), tuimerge.Resolution.USE_A_FIRST),
+            C(R(4, 4), R(3, 4), R(3, 4), R(4, 5), tuimerge.Resolution.USE_A),
+            C(R(4, 5), R(4, 5), R(4, 5), R(5, 6)),
+        ])
+
+    def test_use_b_and_a_zealous_conflict(self):
+        z = test_lines('a.  b.c.d.  e')
+        a = test_lines('a.B.cc.   D.e')
+        b = test_lines('a.B.cC.   D.e')
+        m = test_lines('a.B.cC.cc.D.e')
+
+        chunks = list(tuimerge.chunks(z, a, b, m))
+
+        self.assertEqual(chunks, [
+            C(R(0, 1), R(0, 1), R(0, 1), R(0, 1)),
+            C(R(1, 1), R(1, 2), R(1, 2), R(1, 2), tuimerge.Resolution.USE_A),
+            C(R(1, 4), R(2, 3), R(2, 3), R(2, 4), tuimerge.Resolution.USE_B_FIRST),
+            C(R(4, 4), R(3, 4), R(3, 4), R(4, 5), tuimerge.Resolution.USE_A),
+            C(R(4, 5), R(4, 5), R(4, 5), R(5, 6)),
+        ])
+
     def test_use_b_and_a_middle(self):
         z = test_lines('a.b.   c.d.e')
         a = test_lines('a.B.   c.d.e')
@@ -351,9 +431,6 @@ class ChunkTests(unittest.TestCase):
             C(R(2, 5), R(2, 5), R(2, 5), R(3, 6)),
         ])
 
-    # USE_A in middle of zealous
-    # USE_A_FIRST in middle of zealous
-    # USE_B in middle of zealous
-    # USE_B_FIRST in middle of zealous
     # USE_BASE
+    # IGNORE
     # EDITED (phew)
