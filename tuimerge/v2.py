@@ -142,6 +142,10 @@ def list_startswith[T](big: list[T], small: list[T]) -> bool:
     return big[:len(small)] == small
 
 
+def chunk_is_zealous(z: Version, a: Version, b: Version, m: Version) -> bool:
+    return not z and a == b and list_startswith(m, a)
+
+
 ResolutionMatcher = tuple[
     Callable[[list[str], list[str]], bool],
     Version,
@@ -166,11 +170,21 @@ def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
             zblock = z[mzstart:mzend]
             ablock = a[mastart:maend]
             bblock = b[mbstart:mbend]
+
             mblock = m[dmstart:dmend]
+
+            is_match = zblock == ablock == bblock
+            zres = None if is_match else Resolution.USE_BASE
+            # CHECKME: Could this be produced by zealous_block_alignments
+            # instead of having to be re-derived?
+            if chunk_is_zealous(zblock, ablock, bblock, mblock):
+                zmatcher = lambda *_: False
+            else:
+                zmatcher = list_startswith
 
             resolution: Resolution | None
             matchers: list[ResolutionMatcher] = [
-                (operator.eq,     zblock,          None),
+                (zmatcher,        zblock,          zres),
                 (list_startswith, ablock + bblock, Resolution.USE_A_FIRST),
                 (list_startswith, bblock + ablock, Resolution.USE_B_FIRST),
                 (list_startswith, ablock,          Resolution.USE_A),

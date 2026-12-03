@@ -213,6 +213,48 @@ class ChunkTests(unittest.TestCase):
             C(R(3, 5), R(3, 5), R(3, 5), R(3, 5), tuimerge.Resolution.USE_A),
         ])
 
+    def test_use_base(self):
+        z = test_lines('a.b.c. d.e')
+        a = test_lines('a.b.C .d.e')
+        b = test_lines('a.b.cc.d.e')
+        m = test_lines('a.b.c. d.e')
+
+        chunks = list(tuimerge.chunks(z, a, b, m))
+
+        self.assertEqual(chunks, [
+            C(R(0, 2), R(0, 2), R(0, 2), R(0, 2)),
+            C(R(2, 3), R(2, 3), R(2, 3), R(2, 3), tuimerge.Resolution.USE_BASE),
+            C(R(3, 5), R(3, 5), R(3, 5), R(3, 5)),
+        ])
+
+    def test_same_use_base_empty(self):
+        z = test_lines('a.b.   d.e')
+        a = test_lines('a.b.C. d.e')
+        b = test_lines('a.b.cc.d.e')
+        m = test_lines('a.b.   d.e')
+
+        chunks = list(tuimerge.chunks(z, a, b, m))
+
+        self.assertEqual(chunks, [
+            C(R(0, 2), R(0, 2), R(0, 2), R(0, 2)),
+            C(R(2, 2), R(2, 3), R(2, 3), R(2, 2), tuimerge.Resolution.USE_BASE),
+            C(R(2, 4), R(3, 5), R(3, 5), R(2, 4)),
+        ])
+
+    def test_same_use_base_empty_same(self):
+        z = test_lines('a.b.  d.e')
+        a = test_lines('a.b.C.d.e')
+        b = test_lines('a.b.C.d.e')
+        m = test_lines('a.b.  d.e')
+
+        chunks = list(tuimerge.chunks(z, a, b, m))
+
+        self.assertEqual(chunks, [
+            C(R(0, 2), R(0, 2), R(0, 2), R(0, 2)),
+            C(R(2, 2), R(2, 3), R(2, 3), R(2, 2), tuimerge.Resolution.USE_BASE),
+            C(R(2, 4), R(3, 5), R(3, 5), R(2, 4)),
+        ])
+
     def test_use_a_and_use_b(self):
         z = test_lines('a.b.c.d.e')
         a = test_lines('a.B.c.d.e')
@@ -431,6 +473,8 @@ class ChunkTests(unittest.TestCase):
             C(R(2, 5), R(2, 5), R(2, 5), R(3, 6)),
         ])
 
-    # USE_BASE
-    # IGNORE
+    # Zealous only at start
+    # Zealous only at end
+    # More zealous scenarios
+    # More complete coverage of non-edited resolutions generally
     # EDITED (phew)
