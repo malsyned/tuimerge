@@ -119,6 +119,88 @@ class HelperTests(unittest.TestCase):
             (5, 5, 5),
         ])
 
+    def test_zealous_block_alignments_prefix_only(self):
+        z = test_lines('a.b.c.  d.e')
+        a = test_lines('a.B.cc. d.e')
+        b = test_lines('a.B.cC. d.e')
+
+        alignments = tuimerge.zealous_block_alignments(Merge3(z, a, b))
+        self.assertEqual(list(alignments), [
+            (0, 0, 0),
+            (1, 1, 1),
+            (1, 2, 2),
+            (3, 3, 3),
+            (5, 5, 5),
+        ])
+
+    def test_zealous_block_alignments_prefix_only_beginning(self):
+        z = test_lines('    a.b.c.d.e')
+        a = test_lines('A.B.cc.   d.e')
+        b = test_lines('A.B.cC.   d.e')
+
+        alignments = tuimerge.zealous_block_alignments(Merge3(z, a, b))
+        self.assertEqual(list(alignments), [
+            (0, 0, 0),
+            (0, 2, 2),
+            (3, 3, 3),
+            (5, 5, 5),
+        ])
+
+    def test_zealous_block_alignments_suffix_only(self):
+        z = test_lines('a.b.c.d.    e')
+        a = test_lines('a.b.cc.   D.e')
+        b = test_lines('a.b.cC.   D.e')
+
+        alignments = tuimerge.zealous_block_alignments(Merge3(z, a, b))
+        self.assertEqual(list(alignments), [
+            (0, 0, 0),
+            (2, 2, 2),
+            (4, 3, 3),
+            (4, 4, 4),
+            (5, 5, 5),
+        ])
+
+    def test_zealous_block_alignments_suffix_only_end(self):
+        z = test_lines('a.b.c.d.e')
+        a = test_lines('a.b.cc.  D.E')
+        b = test_lines('a.b.cC.  D.E')
+
+        alignments = tuimerge.zealous_block_alignments(Merge3(z, a, b))
+        self.assertEqual(list(alignments), [
+            (0, 0, 0),
+            (2, 2, 2),
+            (5, 3, 3),
+            (5, 5, 5),
+        ])
+
+    def test_zealous_block_alignments_beginning(self):
+        z = test_lines('    a.b.c.d.  e')
+        a = test_lines('A.B.cc.     D.e')
+        b = test_lines('A.B.cC.     D.e')
+
+        alignments = tuimerge.zealous_block_alignments(Merge3(z, a, b))
+        self.assertEqual(list(alignments), [
+            (0, 0, 0),
+            (0, 2, 2),
+            (4, 3, 3),
+            (4, 4, 4),
+            (5, 5, 5),
+        ])
+
+    def test_zealous_block_alignments_end(self):
+        z = test_lines('a.  b.c.d.e')
+        a = test_lines('a.B.cc.    D.E')
+        b = test_lines('a.B.cC.    D.E')
+
+        alignments = tuimerge.zealous_block_alignments(Merge3(z, a, b))
+        self.assertEqual(list(alignments), [
+            (0, 0, 0),
+            (1, 1, 1),
+            (1, 2, 2),
+            (5, 3, 3),
+            (5, 5, 5),
+        ])
+
     def test_zealous_block_alignment_passthrough(self):
         z = test_lines('a.b. c .d. e')
         a = test_lines('a.B. cc.D. e')
