@@ -1,5 +1,4 @@
 import difflib
-from typing import Any
 import unittest
 
 from merge3 import Merge3
@@ -14,13 +13,12 @@ R = tuimerge.Range
 def test_lines(s: str | None) -> list[str]:
     if s is None:
         return []
-    return [f'{l}\n' for l in s.replace(' ', '').split('.')]
+    markers = {s: s * 7 for s in '<>=|'}
+    return [f'{markers.get(l, l)}\n' for l in s.replace(' ', '').split('.')]
 
 
-def zmerge_lines(
-        z: Version, a: Version, b: Version, *args: Any, **kwargs: Any
-) -> Version:
-    return list(tuimerge.ZMerge3(z, a, b).merge_lines(*args, **kwargs))
+def zmerge_lines(z: Version, a: Version, b: Version) -> Version:
+    return list(tuimerge.ZMerge3(z, a, b).merge_lines(base_marker='|||||||'))
 
 
 class ZMergeTests(unittest.TestCase):
@@ -28,23 +26,8 @@ class ZMergeTests(unittest.TestCase):
         z = test_lines('a.b.c .d.e')
         a = test_lines('a.B.cc.D.e')
         b = test_lines('a.B.cC.D.e')
-        m = zmerge_lines(z, a, b, base_marker='|||||||')
-
-        self.assertEqual(m, [
-            'a\n',
-            'B\n',
-            '<<<<<<<\n',
-            'cc\n',
-            '|||||||\n',
-            'b\n',
-            'c\n',
-            'd\n',
-            '=======\n',
-            'cC\n',
-            '>>>>>>>\n',
-            'D\n',
-            'e\n'
-        ])
+        m = zmerge_lines(z, a, b)
+        self.assertEqual(m, test_lines('a.B.<.cc.|.b.c.d.=.cC.>.D.e'))
 
 
 class HelperTests(unittest.TestCase):
@@ -266,7 +249,7 @@ class ChunkTests(unittest.TestCase):
         z = test_lines('a.b. c.d.e')
         a = test_lines('a.B. c.d.e')
         b = test_lines('a.bb.c.d.e')
-        m = zmerge_lines(z, a, b, base_marker='|||||||')
+        m = zmerge_lines(z, a, b)
 
         chunks = list(tuimerge.chunks(z, a, b, m))
 
@@ -280,7 +263,7 @@ class ChunkTests(unittest.TestCase):
         z = test_lines('a.b.c .d.e')
         a = test_lines('a.B.cc.D.e')
         b = test_lines('a.B.cC.D.e')
-        m = zmerge_lines(z, a, b, base_marker='|||||||')
+        m = zmerge_lines(z, a, b)
 
         chunks = list(tuimerge.chunks(z, a, b, m))
 
@@ -293,9 +276,9 @@ class ChunkTests(unittest.TestCase):
         ])
 
     def test_use_a_and_b_middle(self):
-        z = test_lines('a.b.c.d.e')
-        a = test_lines('a.B.c.d.e')
-        b = test_lines('a.bb.c.d.e')
+        z = test_lines('a.b.   c.d.e')
+        a = test_lines('a.B.   c.d.e')
+        b = test_lines('a.bb.  c.d.e')
         m = test_lines('a.B.bb.c.d.e')
 
         chunks = list(tuimerge.chunks(z, a, b, m))
@@ -307,10 +290,10 @@ class ChunkTests(unittest.TestCase):
         ])
 
     def test_use_a_and_b_zealous_prefix(self):
-        z = test_lines('a.    b.c.d.                                        e')
-        a = test_lines('a.B.  cc.                                         D.e')
-        b = test_lines('a.B.  cC.                                         D.e')
-        m = test_lines('a.B.B.<<<<<<<.cc.|||||||.b.c.d.=======.cC.>>>>>>>.D.e')
+        z = test_lines('a.    b.c.d.                e')
+        a = test_lines('a.B.  cc.                 D.e')
+        b = test_lines('a.B.  cC.                 D.e')
+        m = test_lines('a.B.B.<.cc.|.b.c.d.=.cC.>.D.e')
 
         chunks = list(tuimerge.chunks(z, a, b, m))
 
@@ -323,10 +306,10 @@ class ChunkTests(unittest.TestCase):
         ])
 
     def test_use_a_and_b_zealous_suffix(self):
-        z = test_lines('a.  b.c.d.                                          e')
-        a = test_lines('a.B.cc.                                         D.  e')
-        b = test_lines('a.B.cC.                                         D.  e')
-        m = test_lines('a.B.<<<<<<<.cc.|||||||.b.c.d.=======.cC.>>>>>>>.D.D.e')
+        z = test_lines('a.  b.c.d.                  e')
+        a = test_lines('a.B.cc.                 D.  e')
+        b = test_lines('a.B.cC.                 D.  e')
+        m = test_lines('a.B.<.cc.|.b.c.d.=.cC.>.D.D.e')
 
         chunks = list(tuimerge.chunks(z, a, b, m))
 
@@ -355,9 +338,9 @@ class ChunkTests(unittest.TestCase):
         ])
 
     def test_use_b_and_a_middle(self):
-        z = test_lines('a.b.c.d.e')
-        a = test_lines('a.B.c.d.e')
-        b = test_lines('a.bb.c.d.e')
+        z = test_lines('a.b.   c.d.e')
+        a = test_lines('a.B.   c.d.e')
+        b = test_lines('a.bb.  c.d.e')
         m = test_lines('a.bb.B.c.d.e')
 
         chunks = list(tuimerge.chunks(z, a, b, m))
