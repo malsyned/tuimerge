@@ -146,6 +146,22 @@ def return_false(*_args: Any, **_kwargs: Any) -> bool:
     return False
 
 
+def is_conflict_a_part(ablock: Version, mblock: Version) -> bool:
+    return (
+        mblock[0].startswith('<<<<<<<')
+        and mblock[-1].startswith('|||||||')
+        and mblock[1:-1] == ablock
+    )
+
+
+def starts_with_conflict_b_part(bblock: Version, mblock: Version) -> bool:
+    return (
+        mblock[0].startswith('=======')
+        and mblock[len(bblock) + 1].startswith('>>>>>>>')
+        and list_startswith(mblock[1:], bblock)
+    )
+
+
 ResolutionMatcher = tuple[
     Callable[[list[str], list[str]], bool],
     Version,
@@ -191,20 +207,14 @@ def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
                     new_dmstart = dmstart + len(expected)
                     break
             else:
-                if (
-                    mblock[0].startswith('<<<<<<<')
-                    and mblock[-1].startswith('|||||||')
-                    and mblock[1:-1] == ablock
-                ):
+                if is_conflict_a_part(ablock, mblock):
                     (_, block_dmstart), (_, block_dmend) = next(itd)
                     mzblock = m[block_dmstart:block_dmend]
                     (_, block_dmstart), (dzend, dmend) = next(itd)
                     mbblock = m[block_dmstart:dmend]
 
                     assert mzblock == zblock
-                    assert mbblock[0].startswith('=======')
-                    assert list_startswith(mbblock[1:], bblock)
-                    assert mbblock[len(bblock) + 1].startswith('>>>>>>>')
+                    assert starts_with_conflict_b_part(bblock, mbblock)
 
                     resolution = Resolution.UNRESOLVED
                     new_dmstart = block_dmstart + 1 + len(bblock) + 1
