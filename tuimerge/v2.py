@@ -64,7 +64,7 @@ class Range:
     end: int
 
     @property
-    def slice(self):
+    def slice(self) -> slice:
         return slice(self.start, self.end)
 
 
