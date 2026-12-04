@@ -559,4 +559,5 @@ class ChunkTests(unittest.TestCase):
     # Zealous only at end
     # More zealous scenarios
     # More complete coverage of non-edited resolutions generally
+    # Parse non-zealous merges
     # EDITED (phew)

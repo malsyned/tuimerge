@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from itertools import pairwise
-from typing import Optional, cast
+from typing import Any, Optional, cast
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from merge3 import Merge3, MergeRegion, SequenceMatcherProtocol, SyncRegion
 import merge3
@@ -142,12 +142,16 @@ def list_startswith[T](big: list[T], small: list[T]) -> bool:
     return big[:len(small)] == small
 
 
-ResolutionMatchFunction = Callable[[list[str], list[str]], bool]
+def return_false(*_args: Any, **_kwargs: Any) -> bool:
+    return False
+
+
 ResolutionMatcher = tuple[
-    ResolutionMatchFunction,
+    Callable[[list[str], list[str]], bool],
     Version,
     Resolution | None
 ]
+
 
 def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
     merge = Merge3(z, a, b)
@@ -167,19 +171,15 @@ def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
             zblock = z[mzstart:mzend]
             ablock = a[mastart:maend]
             bblock = b[mbstart:mbend]
-
             mblock = m[dmstart:dmend]
 
             is_match = zblock == ablock == bblock
-            zres = None if is_match else Resolution.USE_BASE
-            if zealous:
-                zmatcher: ResolutionMatchFunction = lambda _a, _b: False
-            else:
-                zmatcher = list_startswith
+            base_resolution = None if is_match else Resolution.USE_BASE
+            base_matcher = return_false if zealous else list_startswith
 
             resolution: Resolution | None
             matchers: list[ResolutionMatcher] = [
-                (zmatcher,        zblock,          zres),
+                (base_matcher,    zblock,          base_resolution),
                 (list_startswith, ablock + bblock, Resolution.USE_A_FIRST),
                 (list_startswith, bblock + ablock, Resolution.USE_B_FIRST),
                 (list_startswith, ablock,          Resolution.USE_A),
