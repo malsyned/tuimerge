@@ -206,9 +206,6 @@ def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
                     assert list_startswith(mbblock[1:], bblock)
                     assert mbblock[len(bblock) + 1].startswith('>>>>>>>')
 
-                    mblock.extend(mzblock)
-                    mblock.extend(mbblock)
-
                     resolution = Resolution.UNRESOLVED
                     new_dmstart = block_dmstart + 1 + len(bblock) + 1
                 else:
