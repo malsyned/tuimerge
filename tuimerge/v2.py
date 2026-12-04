@@ -1,6 +1,5 @@
 from dataclasses import dataclass
 from itertools import pairwise
-import operator
 from typing import Optional, cast
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from merge3 import Merge3, MergeRegion, SequenceMatcherProtocol, SyncRegion
@@ -146,8 +145,9 @@ def chunk_is_zealous(z: Version, a: Version, b: Version, m: Version) -> bool:
     return not z and a == b and list_startswith(m, a)
 
 
+ResolutionMatchFunction = Callable[[list[str], list[str]], bool]
 ResolutionMatcher = tuple[
-    Callable[[list[str], list[str]], bool],
+    ResolutionMatchFunction,
     Version,
     Resolution | None
 ]
@@ -178,7 +178,7 @@ def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
             # CHECKME: Could this be produced by zealous_block_alignments
             # instead of having to be re-derived?
             if chunk_is_zealous(zblock, ablock, bblock, mblock):
-                zmatcher = lambda *_: False
+                zmatcher: ResolutionMatchFunction = lambda _a, _b: False
             else:
                 zmatcher = list_startswith
 
