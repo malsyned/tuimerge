@@ -121,28 +121,25 @@ def _matching_blocks_to_block_alignments[*TInts](
 
 def zealous_block_alignments(
         merge: Merge3[str],
-) -> Iterator[tuple[int, int, int]]:
+) -> Iterator[tuple[int, int, int, bool]]:
     merge_blocks = sync_regions_to_block_alignments(merge.find_sync_regions())
-    yield (0, 0, 0)
+    zend = aend = bend = 0
     for (zstart, astart, bstart), (zend, aend, bend) in pairwise(merge_blocks):
         prefix, _, _, suffix = _zealous_parts_positions(
             merge.a[astart:aend],
             merge.b[bstart:bend],
             merge.sequence_matcher
         )
+        yield zstart, astart, bstart, bool(prefix)
         if prefix:
-            yield zstart, astart + prefix, bstart + prefix
-        yield zend, aend - suffix, bend - suffix
+            yield zstart, astart + prefix, bstart + prefix, False
         if suffix:
-            yield zend, aend, bend
+            yield zend, aend - suffix, bend - suffix, bool(suffix)
+    yield zend, aend, bend, False
 
 
 def list_startswith[T](big: list[T], small: list[T]) -> bool:
     return big[:len(small)] == small
-
-
-def chunk_is_zealous(z: Version, a: Version, b: Version, m: Version) -> bool:
-    return not z and a == b and list_startswith(m, a)
 
 
 ResolutionMatchFunction = Callable[[list[str], list[str]], bool]
@@ -161,7 +158,7 @@ def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
     itm = pairwise(merge_blocks)
     itd = pairwise(diff_blocks)
 
-    for (mzstart, mastart, mbstart), (mzend, maend, mbend) in itm:
+    for (mzstart, mastart, mbstart, zealous), (mzend, maend, mbend, _) in itm:
         (dzstart, dmstart), (dzend, dmend) = next(itd)
 
         assert mzstart == dzstart
@@ -175,9 +172,7 @@ def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
 
             is_match = zblock == ablock == bblock
             zres = None if is_match else Resolution.USE_BASE
-            # CHECKME: Could this be produced by zealous_block_alignments
-            # instead of having to be re-derived?
-            if chunk_is_zealous(zblock, ablock, bblock, mblock):
+            if zealous:
                 zmatcher: ResolutionMatchFunction = lambda _a, _b: False
             else:
                 zmatcher = list_startswith
@@ -231,5 +226,5 @@ def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
             if dmstart >= dmend:
                 break
 
-            (mzstart, mastart, mbstart), (mzend, maend, mbend) = next(itm)
+            (mzstart, mastart, mbstart, zealous), (mzend, maend, mbend, _) = next(itm)
         assert mzend == dzend
