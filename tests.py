@@ -282,6 +282,20 @@ class ChunkTests(unittest.TestCase):
             C(R(4, 5), R(4, 5), R(4, 5), R(4, 5)),
         ])
 
+    def test_use_a_deletion(self):
+        z = test_lines('a.b.c.d.e')
+        a = test_lines('a.b.  d.e')
+        b = z
+        m = zmerge_lines(z, a, b)
+
+        chunks = list(tuimerge.chunks(z, a, b, m))
+
+        self.assertEqual(chunks, [
+            C(R(0, 2), R(0, 2), R(0, 2), R(0, 2)),
+            C(R(2, 3), R(2, 2), R(2, 3), R(2, 2), tuimerge.Resolution.USE_A),
+            C(R(3, 5), R(2, 4), R(3, 5), R(2, 4)),
+        ])
+
     def test_use_a_end(self):
         z = test_lines('a.b.c.d.e')
         a = test_lines('a.b.c.D.E')
@@ -293,6 +307,20 @@ class ChunkTests(unittest.TestCase):
         self.assertEqual(chunks, [
             C(R(0, 3), R(0, 3), R(0, 3), R(0, 3)),
             C(R(3, 5), R(3, 5), R(3, 5), R(3, 5), tuimerge.Resolution.USE_A),
+        ])
+
+    def test_use_b_deletion(self):
+        z = test_lines('a.b.c.d.e')
+        a = z
+        b = test_lines('a.b.  d.e')
+        m = zmerge_lines(z, a, b)
+
+        chunks = list(tuimerge.chunks(z, a, b, m))
+
+        self.assertEqual(chunks, [
+            C(R(0, 2), R(0, 2), R(0, 2), R(0, 2)),
+            C(R(2, 3), R(2, 3), R(2, 2), R(2, 2), tuimerge.Resolution.USE_B),
+            C(R(3, 5), R(3, 5), R(2, 4), R(2, 4)),
         ])
 
     def test_use_base(self):
@@ -555,8 +583,15 @@ class ChunkTests(unittest.TestCase):
             C(R(2, 5), R(2, 5), R(2, 5), R(3, 6)),
         ])
 
-    # Zealous only at start
-    # Zealous only at end
+    # Zealous prefix only
+    # Zealous suffix only
+    # Zealous at beginning
+    # Zealous at end
+    # Zealous suffix only at beginning
+    # Zealous prefix only at end
+    # Zealous prefix USE_BASE
+    # Zealous suffix USE_BASE
+    # Zealous all three USE_BASE
     # More zealous scenarios
     # More complete coverage of non-edited resolutions generally
     # Parse non-zealous merges
