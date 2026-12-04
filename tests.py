@@ -457,6 +457,22 @@ class ChunkTests(unittest.TestCase):
             C(R(4, 5), R(4, 5), R(4, 5), R(12, 13)),
         ])
 
+    def test_use_base_zealous_prefix(self):
+        z = test_lines('a.  b.c.d.                e')
+        a = test_lines('a.B.cc.                 D.e')
+        b = test_lines('a.B.cC.                 D.e')
+        m = test_lines('a.  <.cc.|.b.c.d.=.cC.>.D.e')
+
+        chunks = list(tuimerge.chunks(z, a, b, m))
+
+        self.assertEqual(chunks, [
+            C(R(0, 1), R(0, 1), R(0, 1), R(0, 1)),
+            C(R(1, 1), R(1, 2), R(1, 2), R(1, 1),   tuimerge.Resolution.USE_BASE),
+            C(R(1, 4), R(2, 3), R(2, 3), R(1, 10),  tuimerge.Resolution.UNRESOLVED),
+            C(R(4, 4), R(3, 4), R(3, 4), R(10, 11), tuimerge.Resolution.USE_A),
+            C(R(4, 5), R(4, 5), R(4, 5), R(11, 12)),
+        ])
+
     def test_use_a_zealous_suffix(self):
         z = test_lines('a.  b.c.d.                e')
         a = test_lines('a.B.cc.                 D.e')

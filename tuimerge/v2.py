@@ -162,11 +162,7 @@ def starts_with_conflict_b_part(bblock: Version, mblock: Version) -> bool:
     )
 
 
-ResolutionMatcher = tuple[
-    Callable[[list[str], list[str]], bool],
-    Version,
-    Resolution | None
-]
+ResolutionMatcher = tuple[Version, Resolution | None]
 
 
 def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
@@ -191,18 +187,22 @@ def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
 
             is_match = zblock == ablock == bblock
             base_resolution = None if is_match else Resolution.USE_BASE
-            base_matcher = return_false if zealous else list_startswith
+
+            matchers: list[ResolutionMatcher] = []
+            if not zealous:
+                matchers.append((zblock, base_resolution))
+            matchers.extend([
+                (ablock + bblock, Resolution.USE_A_FIRST),
+                (bblock + ablock, Resolution.USE_B_FIRST),
+                (ablock,          Resolution.USE_A),
+                (bblock,          Resolution.USE_B),
+            ])
+            if zealous:
+                matchers.append((zblock, Resolution.USE_BASE))
 
             resolution: Resolution | None
-            matchers: list[ResolutionMatcher] = [
-                (base_matcher,    zblock,          base_resolution),
-                (list_startswith, ablock + bblock, Resolution.USE_A_FIRST),
-                (list_startswith, bblock + ablock, Resolution.USE_B_FIRST),
-                (list_startswith, ablock,          Resolution.USE_A),
-                (list_startswith, bblock,          Resolution.USE_B),
-            ]
-            for match_fun, expected, res in matchers:
-                if match_fun(mblock, expected):
+            for expected, res in matchers:
+                if list_startswith(mblock, expected):
                     resolution = res
                     new_dmstart = dmstart + len(expected)
                     break
