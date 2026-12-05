@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from itertools import pairwise
 from typing import Any, Optional, cast
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from merge3 import Merge3, MergeRegion, SequenceMatcherProtocol, SyncRegion
 import merge3
 import difflib
