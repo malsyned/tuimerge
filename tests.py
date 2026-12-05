@@ -337,7 +337,7 @@ class ChunkTests(unittest.TestCase):
             C(R(3, 5), R(3, 5), R(3, 5), R(3, 5)),
         ])
 
-    def test_same_use_base_empty(self):
+    def test_use_base_empty(self):
         z = test_lines('12   45')
         a = test_lines('12 a 45')
         b = test_lines('12 b 45')
@@ -351,7 +351,7 @@ class ChunkTests(unittest.TestCase):
             C(R(2, 4), R(3, 5), R(3, 5), R(2, 4)),
         ])
 
-    def test_same_use_base_empty_same(self):
+    def test_use_base_empty_same(self):
         z = test_lines('12   45')
         a = test_lines('12 s 45')
         b = test_lines('12 s 45')
