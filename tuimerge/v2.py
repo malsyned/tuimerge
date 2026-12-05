@@ -229,9 +229,10 @@ def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
                 resolution
             )
 
-            dmstart = new_dmstart
-            if dmstart >= dmend:
+            if new_dmstart == dmend:
                 break
+            assert new_dmstart < dmend
+            dmstart = new_dmstart
 
             (mzstart, mastart, mbstart, zealous), (mzend, maend, mbend, _) = next(itm)
         assert mzend == dzend
