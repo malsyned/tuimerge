@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from itertools import pairwise
-from typing import Any, Optional, cast
+from typing import Any, NamedTuple, Optional, cast
 from collections.abc import Iterable, Iterator, Sequence
 from merge3 import Merge3, MergeRegion, SequenceMatcherProtocol, SyncRegion
 import merge3
@@ -121,21 +121,20 @@ def _matching_blocks_to_block_alignments[*TInts](
 
 def zealous_block_alignments(
         merge: Merge3[str],
-) -> Iterator[tuple[int, int, int, bool]]:
+) -> Iterator[tuple[int, int, int]]:
     merge_blocks = sync_regions_to_block_alignments(merge.find_sync_regions())
-    zend = aend = bend = 0
+    yield (0, 0, 0)
     for (zstart, astart, bstart), (zend, aend, bend) in pairwise(merge_blocks):
         prefix, _, _, suffix = _zealous_parts_positions(
             merge.a[astart:aend],
             merge.b[bstart:bend],
             merge.sequence_matcher
         )
-        yield zstart, astart, bstart, bool(prefix)
         if prefix:
-            yield zstart, astart + prefix, bstart + prefix, False
+            yield zstart, astart + prefix, bstart + prefix
+        yield zend, aend - suffix, bend - suffix
         if suffix:
-            yield zend, aend - suffix, bend - suffix, bool(suffix)
-    yield zend, aend, bend, False
+            yield zend, aend, bend
 
 
 def list_startswith[T](big: list[T], small: list[T]) -> bool:
@@ -162,7 +161,13 @@ def starts_with_conflict_b_part(bblock: Version, mblock: Version) -> bool:
     )
 
 
-ResolutionMatcher = tuple[Version, Resolution | None]
+class ResolutionMatcher(NamedTuple):
+    block: Version
+    resolution: Resolution | None
+
+    @classmethod
+    def longest_match_first_key(cls, matcher: ResolutionMatcher) -> int:
+        return -len(matcher.block)
 
 
 def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
@@ -174,7 +179,7 @@ def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
     itm = pairwise(merge_blocks)
     itd = pairwise(diff_blocks)
 
-    for (mzstart, mastart, mbstart, zealous), (mzend, maend, mbend, _) in itm:
+    for (mzstart, mastart, mbstart), (mzend, maend, mbend) in itm:
         (_, dmstart), (_, dmend) = next(itd)
 
         while True:
@@ -186,17 +191,15 @@ def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
             is_match = zblock == ablock == bblock
             base_resolution = None if is_match else Resolution.USE_BASE
 
-            matchers: list[ResolutionMatcher] = []
-            if not zealous:
-                matchers.append((zblock, base_resolution))
-            matchers.extend([
-                (ablock + bblock, Resolution.USE_A_FIRST),
-                (bblock + ablock, Resolution.USE_B_FIRST),
-                (ablock,          Resolution.USE_A),
-                (bblock,          Resolution.USE_B),
-            ])
-            if zealous:
-                matchers.append((zblock, Resolution.USE_BASE))
+            # Tie breaks determined by pre-sort order
+            matchers: list[ResolutionMatcher] = [
+                ResolutionMatcher(zblock,          base_resolution),
+                ResolutionMatcher(ablock,          Resolution.USE_A),
+                ResolutionMatcher(bblock,          Resolution.USE_B),
+                ResolutionMatcher(ablock + bblock, Resolution.USE_A_FIRST),
+                ResolutionMatcher(bblock + ablock, Resolution.USE_B_FIRST),
+            ]
+            matchers.sort(key=ResolutionMatcher.longest_match_first_key)
 
             resolution: Resolution | None
             for expected, res in matchers:
@@ -232,4 +235,4 @@ def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
             assert new_dmstart < dmend
             dmstart = new_dmstart
 
-            (mzstart, mastart, mbstart, zealous), (mzend, maend, mbend, _) = next(itm)
+            (mzstart, mastart, mbstart), (mzend, maend, mbend) = next(itm)

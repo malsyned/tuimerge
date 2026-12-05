@@ -111,12 +111,12 @@ class HelperTests(unittest.TestCase):
 
         alignments = tuimerge.zealous_block_alignments(Merge3(z, a, b))
         self.assertEqual(list(alignments), [
-            (0, 0, 0, False),
-            (1, 1, 1, True),
-            (1, 2, 2, False),
-            (4, 3, 3, True),
-            (4, 4, 4, False),
-            (5, 5, 5, False),
+            (0, 0, 0),
+            (1, 1, 1),
+            (1, 2, 2),
+            (4, 3, 3),
+            (4, 4, 4),
+            (5, 5, 5),
         ])
 
     def test_zealous_block_alignments_prefix_only(self):
@@ -126,11 +126,11 @@ class HelperTests(unittest.TestCase):
 
         alignments = tuimerge.zealous_block_alignments(Merge3(z, a, b))
         self.assertEqual(list(alignments), [
-            (0, 0, 0, False),
-            (1, 1, 1, True),
-            (1, 2, 2, False),
-            (3, 3, 3, False),
-            (5, 5, 5, False),
+            (0, 0, 0),
+            (1, 1, 1),
+            (1, 2, 2),
+            (3, 3, 3),
+            (5, 5, 5),
         ])
 
     def test_zealous_block_alignments_prefix_only_beginning(self):
@@ -140,10 +140,10 @@ class HelperTests(unittest.TestCase):
 
         alignments = tuimerge.zealous_block_alignments(Merge3(z, a, b))
         self.assertEqual(list(alignments), [
-            (0, 0, 0, True),
-            (0, 2, 2, False),
-            (3, 3, 3, False),
-            (5, 5, 5, False),
+            (0, 0, 0),
+            (0, 2, 2),
+            (3, 3, 3),
+            (5, 5, 5),
         ])
 
     def test_zealous_block_alignments_suffix_only(self):
@@ -153,11 +153,11 @@ class HelperTests(unittest.TestCase):
 
         alignments = tuimerge.zealous_block_alignments(Merge3(z, a, b))
         self.assertEqual(list(alignments), [
-            (0, 0, 0, False),
-            (2, 2, 2, False),
-            (4, 3, 3, True),
-            (4, 4, 4, False),
-            (5, 5, 5, False),
+            (0, 0, 0),
+            (2, 2, 2),
+            (4, 3, 3),
+            (4, 4, 4),
+            (5, 5, 5),
         ])
 
     def test_zealous_block_alignments_suffix_only_end(self):
@@ -167,10 +167,10 @@ class HelperTests(unittest.TestCase):
 
         alignments = tuimerge.zealous_block_alignments(Merge3(z, a, b))
         self.assertEqual(list(alignments), [
-            (0, 0, 0, False),
-            (2, 2, 2, False),
-            (5, 3, 3, True),
-            (5, 5, 5, False),
+            (0, 0, 0),
+            (2, 2, 2),
+            (5, 3, 3),
+            (5, 5, 5),
         ])
 
     def test_zealous_block_alignments_beginning(self):
@@ -180,11 +180,11 @@ class HelperTests(unittest.TestCase):
 
         alignments = tuimerge.zealous_block_alignments(Merge3(z, a, b))
         self.assertEqual(list(alignments), [
-            (0, 0, 0, True),
-            (0, 2, 2, False),
-            (4, 3, 3, True),
-            (4, 4, 4, False),
-            (5, 5, 5, False),
+            (0, 0, 0),
+            (0, 2, 2),
+            (4, 3, 3),
+            (4, 4, 4),
+            (5, 5, 5),
         ])
 
     def test_zealous_block_alignments_end(self):
@@ -194,11 +194,11 @@ class HelperTests(unittest.TestCase):
 
         alignments = tuimerge.zealous_block_alignments(Merge3(z, a, b))
         self.assertEqual(list(alignments), [
-            (0, 0, 0, False),
-            (1, 1, 1, True),
-            (1, 2, 2, False),
-            (5, 3, 3, True),
-            (5, 5, 5, False),
+            (0, 0, 0),
+            (1, 1, 1),
+            (1, 2, 2),
+            (5, 3, 3),
+            (5, 5, 5),
         ])
 
     def test_zealous_block_alignment_passthrough(self):
@@ -208,10 +208,10 @@ class HelperTests(unittest.TestCase):
 
         alignments = tuimerge.zealous_block_alignments(Merge3(z, a, b))
         self.assertEqual(list(alignments), [
-            (0, 0, 0, False),
-            (1, 1, 1, False),
-            (4, 4, 4, False),
-            (5, 5, 5, False),
+            (0, 0, 0),
+            (1, 1, 1),
+            (4, 4, 4),
+            (5, 5, 5),
         ])
 
 class ChunkTests(unittest.TestCase):
@@ -294,6 +294,20 @@ class ChunkTests(unittest.TestCase):
             C(R(0, 2), R(0, 2), R(0, 2), R(0, 2)),
             C(R(2, 3), R(2, 2), R(2, 3), R(2, 2), tuimerge.Resolution.USE_A),
             C(R(3, 5), R(2, 4), R(3, 5), R(2, 4)),
+        ])
+
+    def test_use_a_addition(self):
+        z = test_lines('12   45')
+        a = test_lines('12 3 45')
+        b = z
+        m = zmerge_lines(z, a, b)
+
+        chunks = list(tuimerge.chunks(z, a, b, m))
+
+        self.assertEqual(chunks, [
+            C(R(0, 2), R(0, 2), R(0, 2), R(0, 2)),
+            C(R(2, 2), R(2, 3), R(2, 2), R(2, 3), tuimerge.Resolution.USE_A),
+            C(R(2, 4), R(3, 5), R(2, 4), R(3, 5)),
         ])
 
     def test_use_a_end(self):
