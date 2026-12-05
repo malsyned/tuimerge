@@ -473,6 +473,22 @@ class ChunkTests(unittest.TestCase):
             C(R(4, 5), R(4, 5), R(4, 5), R(11, 12)),
         ])
 
+    def test_use_base_zealous_suffix(self):
+        z = test_lines('1   234         5')
+        a = test_lines('1 s a         s 5')
+        b = test_lines('1 s b         s 5')
+        m = test_lines('1 s <a|234=b>   5')
+
+        chunks = list(tuimerge.chunks(z, a, b, m))
+
+        self.assertEqual(chunks, [
+            C(R(0, 1), R(0, 1), R(0, 1), R(0, 1)),
+            C(R(1, 1), R(1, 2), R(1, 2), R(1, 2),   tuimerge.Resolution.USE_A),
+            C(R(1, 4), R(2, 3), R(2, 3), R(2, 11),  tuimerge.Resolution.UNRESOLVED),
+            C(R(4, 4), R(3, 4), R(3, 4), R(11, 11), tuimerge.Resolution.USE_BASE),
+            C(R(4, 5), R(4, 5), R(4, 5), R(11, 12)),
+        ])
+
     def test_use_a_and_b_zealous_prefix(self):
         z = test_lines('1    234         5')
         a = test_lines('1 s  a         s 5')
@@ -569,6 +585,54 @@ class ChunkTests(unittest.TestCase):
             C(R(4, 5), R(4, 5), R(4, 5), R(5, 6)),
         ])
 
+    def test_use_base_entire_zealous_conflict(self):
+        z = test_lines('1   234   5')
+        a = test_lines('1 s a   s 5')
+        b = test_lines('1 s b   s 5')
+        m = test_lines('1   234   5')
+
+        chunks = list(tuimerge.chunks(z, a, b, m))
+
+        self.assertEqual(chunks, [
+            C(R(0, 1), R(0, 1), R(0, 1), R(0, 1)),
+            C(R(1, 1), R(1, 2), R(1, 2), R(1, 1), tuimerge.Resolution.USE_BASE),
+            C(R(1, 4), R(2, 3), R(2, 3), R(1, 4), tuimerge.Resolution.USE_BASE),
+            C(R(4, 4), R(3, 4), R(3, 4), R(4, 4), tuimerge.Resolution.USE_BASE),
+            C(R(4, 5), R(4, 5), R(4, 5), R(4, 5)),
+        ])
+
+    def test_use_base_prefix_and_suffix_use_empty_a_zealous_conflict(self):
+        z = test_lines('1   234   5')
+        a = test_lines('1 s     S 5')
+        b = test_lines('1 s b   S 5')
+        m = test_lines('1         5')
+
+        chunks = list(tuimerge.chunks(z, a, b, m))
+
+        self.assertEqual(chunks, [
+            C(R(0, 1), R(0, 1), R(0, 1), R(0, 1)),
+            C(R(1, 1), R(1, 2), R(1, 2), R(1, 1), tuimerge.Resolution.USE_BASE),
+            C(R(1, 4), R(2, 2), R(2, 3), R(1, 1), tuimerge.Resolution.USE_A),
+            C(R(4, 4), R(2, 3), R(3, 4), R(1, 1), tuimerge.Resolution.USE_BASE),
+            C(R(4, 5), R(3, 4), R(4, 5), R(1, 2)),
+        ])
+
+    def test_use_empty_a_zealous_conflict(self):
+        z = test_lines('1   234   5')
+        a = test_lines('1 s     S 5')
+        b = test_lines('1 s b   S 5')
+        m = test_lines('1 s     S 5')
+
+        chunks = list(tuimerge.chunks(z, a, b, m))
+
+        self.assertEqual(chunks, [
+            C(R(0, 1), R(0, 1), R(0, 1), R(0, 1)),
+            C(R(1, 1), R(1, 2), R(1, 2), R(1, 2), tuimerge.Resolution.USE_A),
+            C(R(1, 4), R(2, 2), R(2, 3), R(2, 2), tuimerge.Resolution.USE_A),
+            C(R(4, 4), R(2, 3), R(3, 4), R(2, 3), tuimerge.Resolution.USE_A),
+            C(R(4, 5), R(3, 4), R(4, 5), R(3, 4)),
+        ])
+
     def test_use_b_and_a_middle(self):
         z = test_lines('1 2  345')
         a = test_lines('1 a  345')
@@ -589,9 +653,6 @@ class ChunkTests(unittest.TestCase):
     # Zealous at end
     # Zealous suffix only at beginning
     # Zealous prefix only at end
-    # Zealous suffix USE_BASE
-    # Zealous all three USE_BASE
-    # Zealous all three USE_BASE empty
     # More zealous scenarios
     # More complete coverage of non-edited resolutions generally
     # Parse non-zealous merges

@@ -175,9 +175,7 @@ def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
     itd = pairwise(diff_blocks)
 
     for (mzstart, mastart, mbstart, zealous), (mzend, maend, mbend, _) in itm:
-        (dzstart, dmstart), (dzend, dmend) = next(itd)
-
-        assert mzstart == dzstart
+        (_, dmstart), (_, dmend) = next(itd)
 
         while True:
             zblock = z[mzstart:mzend]
@@ -210,7 +208,7 @@ def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
                 if is_conflict_a_part(ablock, mblock):
                     (_, block_dmstart), (_, block_dmend) = next(itd)
                     mzblock = m[block_dmstart:block_dmend]
-                    (_, block_dmstart), (dzend, dmend) = next(itd)
+                    (_, block_dmstart), (_, dmend) = next(itd)
                     mbblock = m[block_dmstart:dmend]
 
                     assert mzblock == zblock
@@ -235,4 +233,3 @@ def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
             dmstart = new_dmstart
 
             (mzstart, mastart, mbstart, zealous), (mzend, maend, mbend, _) = next(itm)
-        assert mzend == dzend
