@@ -169,6 +169,7 @@ class ResolutionMatcher(NamedTuple):
 
     @classmethod
     def longest_match_first_key(cls, matcher: ResolutionMatcher) -> int:
+        """Pass to sort(key=) to sort matchers in decreasing order by block length"""
         return -len(matcher.block)
 
 
