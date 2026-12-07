@@ -145,17 +145,19 @@ def return_false(*_args: Any, **_kwargs: Any) -> bool:
     return False
 
 
-def is_conflict_a_part(ablock: Version, mblock: Version) -> bool:
+def starts_with_conflict_a_part(ablock: Version, mblock: Version) -> bool:
     return (
-        mblock[0].startswith('<<<<<<<')
-        and mblock[-1].startswith('|||||||')
-        and mblock[1:-1] == ablock
+        len(mblock) >= 2
+        and mblock[0].startswith('<<<<<<<')
+        and mblock[len(ablock) + 1].startswith('|||||||')
+        and list_startswith(mblock[1:], ablock)
     )
 
 
 def starts_with_conflict_b_part(bblock: Version, mblock: Version) -> bool:
     return (
-        mblock[0].startswith('=======')
+        len(mblock) >= 2
+        and mblock[0].startswith('=======')
         and mblock[len(bblock) + 1].startswith('>>>>>>>')
         and list_startswith(mblock[1:], bblock)
     )
@@ -192,37 +194,43 @@ def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
             bblock = b[mbstart:mbend]
             mblock = m[dmstart:dmend]
 
-            is_match = zblock == ablock == bblock
-            base_resolution = None if is_match else Resolution.USE_BASE
-
-            # Tie breaks determined by pre-sort order
-            matchers: list[ResolutionMatcher] = [
-                ResolutionMatcher(zblock,          base_resolution),
-                ResolutionMatcher(ablock,          Resolution.USE_A),
-                ResolutionMatcher(bblock,          Resolution.USE_B),
-                ResolutionMatcher(ablock + bblock, Resolution.USE_A_FIRST),
-                ResolutionMatcher(bblock + ablock, Resolution.USE_B_FIRST),
-            ]
-            matchers.sort(key=ResolutionMatcher.longest_match_first_key)
-
             resolution: Resolution | None
-            for expected, res in matchers:
-                if list_startswith(mblock, expected):
-                    resolution = res
-                    new_dmstart = dmstart + len(expected)
-                    break
-            else:
-                if is_conflict_a_part(ablock, mblock):
-                    (_, block_dmstart), (_, block_dmend) = next(itd)
-                    mzblock = m[block_dmstart:block_dmend]
-                    (_, block_dmstart), (dzend, dmend) = next(itd)
-                    mbblock = m[block_dmstart:dmend]
+            if starts_with_conflict_a_part(ablock, mblock):
+                new_dmstart = dmstart + 1 + len(ablock) + 1
 
+                if new_dmstart == dmend:
+                    (_, new_dmstart), (_, dmend) = next(itd)
+                    mzblock = m[new_dmstart:dmend]
+                    (_, new_dmstart), (dzend, dmend) = next(itd)
+                    mbblock = m[new_dmstart:dmend]
                     assert mzblock == zblock
-                    assert starts_with_conflict_b_part(bblock, mbblock)
+                    mblock.extend(mzblock)
+                    mblock.extend(mbblock)
 
-                    resolution = Resolution.UNRESOLVED
-                    new_dmstart = block_dmstart + 1 + len(bblock) + 1
+                mbblock = mblock[new_dmstart - dmstart:]  # or m[new_dmstart:]
+                assert starts_with_conflict_b_part(bblock, mbblock)
+
+                resolution = Resolution.UNRESOLVED
+                new_dmstart += 1 + len(bblock) + 1
+            else:
+                is_match = zblock == ablock == bblock
+                base_resolution = None if is_match else Resolution.USE_BASE
+
+                # Tie breaks determined by pre-sort order
+                matchers: list[ResolutionMatcher] = [
+                    ResolutionMatcher(zblock,          base_resolution),
+                    ResolutionMatcher(ablock,          Resolution.USE_A),
+                    ResolutionMatcher(bblock,          Resolution.USE_B),
+                    ResolutionMatcher(ablock + bblock, Resolution.USE_A_FIRST),
+                    ResolutionMatcher(bblock + ablock, Resolution.USE_B_FIRST),
+                ]
+                matchers.sort(key=ResolutionMatcher.longest_match_first_key)
+
+                for expected, res in matchers:
+                    if list_startswith(mblock, expected):
+                        resolution = res
+                        new_dmstart = dmstart + len(expected)
+                        break
                 else:
                     raise NotImplementedError
 

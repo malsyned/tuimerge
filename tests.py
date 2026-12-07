@@ -425,6 +425,20 @@ class ChunkTests(unittest.TestCase):
             C(R(2, 5), R(2, 5), R(2, 5), R(8, 11)),
         ])
 
+    def test_conflict_empty_base(self):
+        z = test_lines('12   45')
+        a = test_lines('12 a 45')
+        b = test_lines('12 b 45')
+        m = zmerge_lines(z, a, b)
+
+        chunks = list(tuimerge.chunks(z, a, b, m))
+
+        self.assertEqual(chunks, [
+            C(R(0, 2), R(0, 2), R(0, 2), R(0, 2)),
+            C(R(2, 2), R(2, 3), R(2, 3), R(2, 8), tuimerge.Resolution.UNRESOLVED),
+            C(R(2, 4), R(3, 5), R(3, 5), R(8, 10)),
+        ])
+
     def test_zealous_conflict(self):
         z = test_lines('1 2 3 4 5')
         a = test_lines('1 s a s 5')
