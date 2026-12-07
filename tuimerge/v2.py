@@ -67,7 +67,7 @@ class Range:
     end: int
 
     @property
-    def slice(self) -> slice:
+    def slice(self) -> slice[int, int, None]:
         return slice(self.start, self.end)
 
 
@@ -144,7 +144,7 @@ def list_startswith[T](big: list[T], small: list[T]) -> bool:
     return big[:len(small)] == small
 
 
-def return_false(*_args: Any, **_kwargs: Any) -> bool:
+def return_false(*_args: object, **_kwargs: object) -> bool:
     return False
 
 

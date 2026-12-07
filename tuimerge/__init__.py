@@ -24,7 +24,6 @@ import textwrap
 from types import MappingProxyType
 from typing import (
     IO,
-    Any,
     Callable,
     Concatenate,
     Generator,
@@ -2291,7 +2290,7 @@ class TUIMerge:
         unresolve_selected = partial(resolve_selected, Resolution.UNRESOLVED)
         default_selected = partial(self._output_pane.default_resolution, conflict)
         ignore_selected = partial(resolve_selected, Resolution.USE_BASE)
-        menu_items: list[tuple[Callable[[], Any], str, str]] = [
+        menu_items: list[tuple[Callable[[], object], str, str]] = [
             (toggle_a, 'Toggle changes from file &A', 'A'),
             (toggle_b, 'Toggle changes from file &B', 'B'),
             (swap_selected, 'E&xchange changes from A and B', 'X'),
