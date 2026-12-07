@@ -1,12 +1,15 @@
 from dataclasses import dataclass
 from itertools import pairwise
-from typing import Any, NamedTuple, Optional, cast
+from typing import NamedTuple, Optional, cast
 from collections.abc import Iterable, Iterator, Sequence
 from merge3 import Merge3, MergeRegion, SequenceMatcherProtocol, SyncRegion
 import merge3
 import difflib
 
-from tuimerge import Resolution as Resolution
+from tuimerge import (
+    Resolution as Resolution,
+    SubprocessSequenceMatcher as SubprocessSequenceMatcher
+)
 
 
 Version = list[str]
@@ -44,10 +47,10 @@ def _zealous_parts_positions[T](
         sequence_matcher: type[SequenceMatcherProtocol[T]]
 ) -> tuple[int, int, int, int]:
     matcher = sequence_matcher(a=alines, b=blines)
-    matches = cast(Sequence[difflib.Match], matcher.get_matching_blocks())
-    sentinel = matches[-1]
-    first = matches[0]
-    last = matches[-2] if len(matches) > 1 else None
+    matches = matcher.get_matching_blocks()
+    sentinel = difflib.Match(*matches[-1])
+    first = difflib.Match(*matches[0])
+    last = difflib.Match(*matches[-2]) if len(matches) > 1 else None
     prefix = first if first.a == first.b == 0 else difflib.Match(0, 0, 0)
     suffix = last if last and (
         difflib.Match(last.a + last.size, last.b + last.size, 0) == sentinel
@@ -164,7 +167,7 @@ def starts_with_conflict_b_part(bblock: Version, mblock: Version) -> bool:
 
 
 class ResolutionMatcher(NamedTuple):
-    block: Version
+    block: list[str]
     resolution: Resolution | None
 
     @classmethod
@@ -173,8 +176,11 @@ class ResolutionMatcher(NamedTuple):
         return -len(matcher.block)
 
 
-def chunks(z: Version, a: Version, b: Version, m: Version) -> Iterator[Chunk]:
-    merge = Merge3(z, a, b)
+def chunks(
+        z: Version, a: Version, b: Version, m: Version,
+        sequence_matcher: Optional[type[SequenceMatcherProtocol[str]]] = None
+) -> Iterator[Chunk]:
+    merge = Merge3(z, a, b, sequence_matcher=sequence_matcher)
     merge_blocks = zealous_block_alignments(merge)
     diff_matches = merge.sequence_matcher(a=z, b=m).get_matching_blocks()
     diff_blocks = difflib_matching_blocks_to_block_alignments(diff_matches)

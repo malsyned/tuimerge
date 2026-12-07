@@ -677,6 +677,21 @@ class ChunkTests(unittest.TestCase):
             C(R(2, 5), R(2, 5), R(2, 5), R(3, 6)),
         ])
 
+    def test_alternate_sequence_matcher(self):
+        # Test data chosen to have different match sequences under Gestalt
+        # (difflib) and Myers (GNU) diff algorithms
+        z = test_lines('x  xx')
+        a = test_lines('a  xx')
+        b = test_lines('b  xx')
+        m = test_lines('ab xx')
+
+        chunks = list(tuimerge.chunks(z, a, b, m, tuimerge.SubprocessSequenceMatcher))
+
+        self.assertEqual(chunks, [
+            C(R(0, 1), R(0, 1), R(0, 1), R(0, 2), tuimerge.Resolution.USE_A_FIRST),
+            C(R(1, 3), R(1, 3), R(1, 3), R(2, 4)),
+        ])
+
     # Zealous prefix only
     # Zealous suffix only
     # Zealous at beginning
